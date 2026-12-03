@@ -30,6 +30,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [predictionError, setPredictionError] = useState(null);
   const [totalInspections, setTotalInspections] = useState(0);
+  const [inspectionHistory, setInspectionHistory] = useState([]);
 
   // Create and clean up the image preview URL
   useEffect(() => {
@@ -86,6 +87,18 @@ function App() {
         const result = await mockPrediction(selectedImage);
 
         setPrediction(result);
+        const historyItem = {
+          id: `INS-${Date.now()}`,
+          imageName: selectedImage.name,
+          prediction: result.prediction,
+          latency: result.latency,
+          timestamp: result.timestamp,
+        };
+
+        setInspectionHistory((previous) => [
+          historyItem,
+          ...previous,
+        ]);
         setTotalInspections((previous) => previous + 1);
 
       } catch (error) {
@@ -176,277 +189,368 @@ function App() {
         {/* DASHBOARD */}
         <div className="dashboard-content">
 
-          <section className="welcome-section">
-            <div>
-              <p className="eyebrow">INTELLIGENT QUALITY CONTROL</p>
-              <h2>Visual Inspection Workspace</h2>
-              <p className="welcome-description">
-                Analyze industrial surfaces and identify defects
-                using AI-powered visual inspection.
-              </p>
-            </div>
 
-            <div className="inspection-badge">
-              <Zap size={16} />
-              <span>AI POWERED INSPECTION</span>
-            </div>
-          </section>
+        {activePage === "History" ? (
+          <section className="history-page">
 
-          {/* STATISTICS */}
-          <section className="stats-grid">
-
-            <StatCard
-              icon={Activity}
-              label="Total Inspections"
-              value={totalInspections}
-              description="Completed inspections"
-            />
-
-            <StatCard
-              icon={AlertTriangle}
-              label="Defects Detected"
-              value={prediction?.segmentation.detected ? 1 : 0}
-              description="Detected anomalies"
-            />
-
-            <StatCard
-              icon={Gauge}
-              label="Model Confidence"
-              value={
-                prediction
-                  ? `${(prediction.prediction.confidence * 100).toFixed(0)}%`
-                  : "--"
-              }
-              description="Prediction confidence"
-            />
-
-            <StatCard
-              icon={ShieldCheck}
-              label="System Status"
-              value="Ready"
-              description="Awaiting inspection"
-            />
-
-          </section>
-
-          {/* INSPECTION WORKSPACE */}
-          <section className="workspace-grid">
-
-            <div className="panel upload-panel">
-
-              <div className="panel-header">
-                <div>
-                  <h3>Image Inspection</h3>
-                  <p>Upload an image to start analyzing defects.</p>
-                </div>
-
-                <FileImage size={21} className="panel-icon" />
+            <div className="history-heading">
+              <div>
+                <p className="eyebrow">INSPECTION RECORDS</p>
+                <h2>Inspection History</h2>
+                <p>Review your previous defect detection results.</p>
               </div>
 
-              <div
-                className={`upload-zone ${
-                  isDragging ? "dragging" : ""
-                } ${previewUrl ? "has-image" : ""}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                onClick={() => {
-                  if (!previewUrl) fileInputRef.current?.click();
-                }}
-              >
-
-                {previewUrl ? (
-                  <div className="image-preview">
-                    <img src={previewUrl} alt="Inspection preview" />
-
-                    <div className="image-overlay">
-                      <span>IMAGE READY FOR INSPECTION</span>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="upload-icon">
-                      <Upload size={28} />
-                    </div>
-
-                    <h4>Drop your image here</h4>
-
-                    <p>
-                      or <span>browse files</span> from your computer
-                    </p>
-
-                    <div className="file-info">
-                      PNG · JPG · WEBP · MAX 10 MB
-                    </div>
-                  </>
-                )}
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  hidden
-                  onChange={(e) => handleFile(e.target.files[0])}
-                />
-
+              <div className="history-count">
+                <ClipboardList size={20} />
+                {inspectionHistory.length} inspections
               </div>
+            </div>
 
-              {selectedImage && (
-                <div className="selected-file">
-                  <div className="file-details">
-                    <FileImage size={19} />
-                    <div>
-                      <strong>{selectedImage.name}</strong>
-                      <span>
-                        {(selectedImage.size / (1024 * 1024)).toFixed(2)} MB
-                      </span>
-                    </div>
-                  </div>
+            {inspectionHistory.length === 0 ? (
+              <div className="panel history-empty">
+                <ClipboardList size={42} />
+                <h3>No inspection history yet</h3>
+                <p>
+                  Completed inspections will appear here automatically.
+                </p>
 
-                  <button
-                    className="remove-image"
-                    onClick={() => {
-                      setSelectedImage(null);
-                      if (fileInputRef.current) {
-                        fileInputRef.current.value = "";
-                      }
-                    }}
-                    aria-label="Remove image"
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-              )}
-              
-              <div className="upload-actions">
                 <button
                   className="primary-button"
-                  disabled={!selectedImage || isLoading}
-                  onClick={handleInspection}
+                  onClick={() => setActivePage("Dashboard")}
                 >
-                  {isLoading ? (
-                    <>
-                      <LoaderCircle className="spinning" size={18} />
-                      Analyzing image...
-                    </>
-                  ) : (
-                    <>
-                      <ScanLine size={18} />
-                      Start Inspection
-                    </>
-                  )}
-                </button>
-
-                <button
-                  className="secondary-button"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload size={17} />
-                  Browse
+                  Start an inspection
                 </button>
               </div>
+            ) : (
+              <div className="panel history-panel">
 
-            </div>
+                <div className="history-table-wrapper">
+                  <table className="history-table">
+                    <thead>
+                      <tr>
+                        <th>Inspection ID</th>
+                        <th>Image</th>
+                        <th>Detected defect</th>
+                        <th>Confidence</th>
+                        <th>Severity</th>
+                        <th>Processing</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
 
-            {/* RESULTS PANEL */}
-            <div className="panel results-panel">
+                    <tbody>
+                      {inspectionHistory.map((item) => (
+                        <tr key={item.id}>
+                          <td className="history-id">{item.id}</td>
 
-              <div className="panel-header">
-                <div>
-                  <h3>Inspection Results</h3>
-                  <p>Defect detection and segmentation output.</p>
+                          <td>{item.imageName}</td>
+
+                          <td>{item.prediction.label}</td>
+
+                          <td className="history-confidence">
+                            {(item.prediction.confidence * 100).toFixed(0)}%
+                          </td>
+
+                          <td>
+                            <span
+                              className={`severity severity-${item.prediction.severity}`}
+                            >
+                              {item.prediction.severity.toUpperCase()}
+                            </span>
+                          </td>
+
+                          <td>{item.latency} ms</td>
+
+                          <td>
+                            {new Date(item.timestamp).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
 
-                <Activity size={21} className="panel-icon" />
               </div>
-
-              {isLoading ? (
-                <div className="empty-results">
-                  <LoaderCircle className="spinning" size={42} />
-                  <h4>Analyzing image...</h4>
-                  <p>Simulating AI defect detection and segmentation.</p>
-                </div>
-              ) : predictionError ? (
-                <div className="empty-results">
-                  <AlertTriangle size={42} color="#ef4444" />
-                  <h4>Inspection failed</h4>
-                  <p>{predictionError}</p>
-                </div>
-              ) : prediction ? (
-                <div className="prediction-results">
-
-                  <div className="prediction-status">
-                    <CheckCircle2 size={17} />
-                    SIMULATED PREDICTION
-                  </div>
-
-                  <SegmentationOverlay
-                    imageUrl={previewUrl}
-                    polygons={prediction.segmentation.polygons}
-                  />
-
-                  <div className="prediction-details">
-
-                    <div className="prediction-class">
-                      <span>DETECTED DEFECT</span>
-                      <h3>{prediction.prediction.label}</h3>
-                    </div>
-
-                    <div className="confidence-value">
-                      <span>CONFIDENCE</span>
-                      <h3>
-                        {(prediction.prediction.confidence * 100).toFixed(0)}%
-                      </h3>
-                    </div>
-
-                  </div>
-
-                  <div className={`severity severity-${prediction.prediction.severity}`}>
-                    Severity: {prediction.prediction.severity.toUpperCase()}
-                  </div>
-
-                  <div className="prediction-meta">
-                    <span>Processing time</span>
-                    <strong>{prediction.latency} ms</strong>
-                  </div>
-
-                </div>
-              ) : (
-                <div className="empty-results">
-
-                  <div className="results-illustration">
-                    <ScanLine size={42} />
-                  </div>
-
-                  <h4>No inspection available</h4>
-
-                  <p>
-                    Upload an industrial image and start an inspection.
-                    Results will appear here.
-                  </p>
-
-                  <div className="results-features">
-                    <div><CheckCircle2 size={16} /> Defect classification</div>
-                    <div><CheckCircle2 size={16} /> Confidence score</div>
-                    <div><CheckCircle2 size={16} /> Segmentation mask</div>
-                  </div>
-
-                </div>
-              )}
-
-            </div>
+            )}
 
           </section>
+        ) : (
+          <>
+                        {/* WELCOME SECTION */}
+              <section className="welcome-section">
+                <div>
+                  <p className="eyebrow">INTELLIGENT QUALITY CONTROL</p>
+                  <h2>Visual Inspection Workspace</h2>
+                  <p className="welcome-description">
+                    Analyze industrial surfaces and identify defects
+                    using AI-powered visual inspection.
+                  </p>
+                </div>
 
-          <footer className="dashboard-footer">
-            <span>INSPECTAI · VISUAL QUALITY CONTROL</span>
-            <span>DEVELOPMENT MODE · MOCK PREDICTIONS PENDING</span>
-          </footer>
+                <div className="inspection-badge">
+                  <Zap size={16} />
+                  <span>AI POWERED INSPECTION</span>
+                </div>
+              </section>
 
-        </div>
+              {/* STATISTICS */}
+              <section className="stats-grid">
+
+                <StatCard
+                  icon={Activity}
+                  label="Total Inspections"
+                  value={totalInspections}
+                  description="Completed inspections"
+                />
+
+                <StatCard
+                  icon={AlertTriangle}
+                  label="Defects Detected"
+                  value={prediction?.segmentation.detected ? 1 : 0}
+                  description="Detected anomalies"
+                />
+
+                <StatCard
+                  icon={Gauge}
+                  label="Model Confidence"
+                  value={
+                    prediction
+                      ? `${(prediction.prediction.confidence * 100).toFixed(0)}%`
+                      : "--"
+                  }
+                  description="Prediction confidence"
+                />
+
+                <StatCard
+                  icon={ShieldCheck}
+                  label="System Status"
+                  value="Ready"
+                  description="Awaiting inspection"
+                />
+
+              </section>
+
+              {/* INSPECTION WORKSPACE */}
+              <section className="workspace-grid">
+
+                <div className="panel upload-panel">
+
+                  <div className="panel-header">
+                    <div>
+                      <h3>Image Inspection</h3>
+                      <p>Upload an image to start analyzing defects.</p>
+                    </div>
+
+                    <FileImage size={21} className="panel-icon" />
+                  </div>
+
+                  <div
+                    className={`upload-zone ${
+                      isDragging ? "dragging" : ""
+                    } ${previewUrl ? "has-image" : ""}`}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                    onClick={() => {
+                      if (!previewUrl) fileInputRef.current?.click();
+                    }}
+                  >
+
+                    {previewUrl ? (
+                      <div className="image-preview">
+                        <img src={previewUrl} alt="Inspection preview" />
+
+                        <div className="image-overlay">
+                          <span>IMAGE READY FOR INSPECTION</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="upload-icon">
+                          <Upload size={28} />
+                        </div>
+
+                        <h4>Drop your image here</h4>
+
+                        <p>
+                          or <span>browse files</span> from your computer
+                        </p>
+
+                        <div className="file-info">
+                          PNG · JPG · WEBP · MAX 10 MB
+                        </div>
+                      </>
+                    )}
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      hidden
+                      onChange={(e) => handleFile(e.target.files[0])}
+                    />
+
+                  </div>
+
+                  {selectedImage && (
+                    <div className="selected-file">
+                      <div className="file-details">
+                        <FileImage size={19} />
+                        <div>
+                          <strong>{selectedImage.name}</strong>
+                          <span>
+                            {(selectedImage.size / (1024 * 1024)).toFixed(2)} MB
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        className="remove-image"
+                        onClick={() => {
+                          setSelectedImage(null);
+                          if (fileInputRef.current) {
+                            fileInputRef.current.value = "";
+                          }
+                        }}
+                        aria-label="Remove image"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                  )}
+                  
+                  <div className="upload-actions">
+                    <button
+                      className="primary-button"
+                      disabled={!selectedImage || isLoading}
+                      onClick={handleInspection}
+                    >
+                      {isLoading ? (
+                        <>
+                          <LoaderCircle className="spinning" size={18} />
+                          Analyzing image...
+                        </>
+                      ) : (
+                        <>
+                          <ScanLine size={18} />
+                          Start Inspection
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      className="secondary-button"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload size={17} />
+                      Browse
+                    </button>
+                  </div>
+
+                </div>
+
+                {/* RESULTS PANEL */}
+                <div className="panel results-panel">
+
+                  <div className="panel-header">
+                    <div>
+                      <h3>Inspection Results</h3>
+                      <p>Defect detection and segmentation output.</p>
+                    </div>
+
+                    <Activity size={21} className="panel-icon" />
+                  </div>
+
+                  {isLoading ? (
+                    <div className="empty-results">
+                      <LoaderCircle className="spinning" size={42} />
+                      <h4>Analyzing image...</h4>
+                      <p>Simulating AI defect detection and segmentation.</p>
+                    </div>
+                  ) : predictionError ? (
+                    <div className="empty-results">
+                      <AlertTriangle size={42} color="#ef4444" />
+                      <h4>Inspection failed</h4>
+                      <p>{predictionError}</p>
+                    </div>
+                  ) : prediction ? (
+                    <div className="prediction-results">
+
+                      <div className="prediction-status">
+                        <CheckCircle2 size={17} />
+                        SIMULATED PREDICTION
+                      </div>
+
+                      <SegmentationOverlay
+                        imageUrl={previewUrl}
+                        polygons={prediction.segmentation.polygons}
+                      />
+
+                      <div className="prediction-details">
+
+                        <div className="prediction-class">
+                          <span>DETECTED DEFECT</span>
+                          <h3>{prediction.prediction.label}</h3>
+                        </div>
+
+                        <div className="confidence-value">
+                          <span>CONFIDENCE</span>
+                          <h3>
+                            {(prediction.prediction.confidence * 100).toFixed(0)}%
+                          </h3>
+                        </div>
+
+                      </div>
+
+                      <div className={`severity severity-${prediction.prediction.severity}`}>
+                        Severity: {prediction.prediction.severity.toUpperCase()}
+                      </div>
+
+                      <div className="prediction-meta">
+                        <span>Processing time</span>
+                        <strong>{prediction.latency} ms</strong>
+                      </div>
+
+                    </div>
+                  ) : (
+                    <div className="empty-results">
+
+                      <div className="results-illustration">
+                        <ScanLine size={42} />
+                      </div>
+
+                      <h4>No inspection available</h4>
+
+                      <p>
+                        Upload an industrial image and start an inspection.
+                        Results will appear here.
+                      </p>
+
+                      <div className="results-features">
+                        <div><CheckCircle2 size={16} /> Defect classification</div>
+                        <div><CheckCircle2 size={16} /> Confidence score</div>
+                        <div><CheckCircle2 size={16} /> Segmentation mask</div>
+                      </div>
+
+                    </div>
+                  )}
+
+                </div>
+
+              </section>
+
+              <footer className="dashboard-footer">
+                <span>INSPECTAI · VISUAL QUALITY CONTROL</span>
+                <span>DEVELOPMENT MODE · MOCK PREDICTIONS PENDING</span>
+              </footer>
+              </>
+            )}
+      </div>
+
+
       </main>
     </div>
   );
