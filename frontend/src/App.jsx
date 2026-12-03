@@ -1,15 +1,15 @@
-
+import SegmentationOverlay from "./components/SegmentationOverlay";
+import { mockPrediction } from "./mocks/mockPredictions";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
-  ArrowUpRight,
-  Camera,
   CheckCircle2,
   ClipboardList,
   FileImage,
   Gauge,
   LayoutDashboard,
+  LoaderCircle,
   ScanLine,
   Settings,
   ShieldCheck,
@@ -26,6 +26,10 @@ function App() {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
+  const [prediction, setPrediction] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [predictionError, setPredictionError] = useState(null);
+  const [totalInspections, setTotalInspections] = useState(0);
 
   // Create and clean up the image preview URL
   useEffect(() => {
@@ -70,6 +74,27 @@ function App() {
     { name: "Inspection", icon: ScanLine },
     { name: "History", icon: ClipboardList },
   ];
+
+  const handleInspection = async () => {
+      if (!selectedImage || isLoading) return;
+
+      setIsLoading(true);
+      setPredictionError(null);
+      setPrediction(null);
+
+      try {
+        const result = await mockPrediction(selectedImage);
+
+        setPrediction(result);
+        setTotalInspections((previous) => previous + 1);
+
+      } catch (error) {
+        setPredictionError(error.message);
+
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
   return (
     <div className="app-layout">
@@ -173,21 +198,25 @@ function App() {
             <StatCard
               icon={Activity}
               label="Total Inspections"
-              value="--"
-              description="Session statistics"
+              value={totalInspections}
+              description="Completed inspections"
             />
 
             <StatCard
               icon={AlertTriangle}
               label="Defects Detected"
-              value="--"
+              value={prediction?.segmentation.detected ? 1 : 0}
               description="Detected anomalies"
             />
 
             <StatCard
               icon={Gauge}
               label="Model Confidence"
-              value="--"
+              value={
+                prediction
+                  ? `${(prediction.prediction.confidence * 100).toFixed(0)}%`
+                  : "--"
+              }
               description="Prediction confidence"
             />
 
@@ -291,15 +320,24 @@ function App() {
                   </button>
                 </div>
               )}
-
+              
               <div className="upload-actions">
                 <button
                   className="primary-button"
-                  disabled={!selectedImage}
-                  onClick={() => alert("Simulated prediction comes in the next step!")}
+                  disabled={!selectedImage || isLoading}
+                  onClick={handleInspection}
                 >
-                  <ScanLine size={18} />
-                  Start Inspection
+                  {isLoading ? (
+                    <>
+                      <LoaderCircle className="spinning" size={18} />
+                      Analyzing image...
+                    </>
+                  ) : (
+                    <>
+                      <ScanLine size={18} />
+                      Start Inspection
+                    </>
+                  )}
                 </button>
 
                 <button
@@ -325,37 +363,79 @@ function App() {
                 <Activity size={21} className="panel-icon" />
               </div>
 
-              <div className="empty-results">
-
-                <div className="results-illustration">
-                  <ScanLine size={42} />
+              {isLoading ? (
+                <div className="empty-results">
+                  <LoaderCircle className="spinning" size={42} />
+                  <h4>Analyzing image...</h4>
+                  <p>Simulating AI defect detection and segmentation.</p>
                 </div>
-
-                <h4>No inspection available</h4>
-
-                <p>
-                  Upload an industrial image and start an inspection.
-                  Results will appear here.
-                </p>
-
-                <div className="results-features">
-                  <div>
-                    <CheckCircle2 size={16} />
-                    Defect classification
-                  </div>
-
-                  <div>
-                    <CheckCircle2 size={16} />
-                    Confidence score
-                  </div>
-
-                  <div>
-                    <CheckCircle2 size={16} />
-                    Segmentation mask
-                  </div>
+              ) : predictionError ? (
+                <div className="empty-results">
+                  <AlertTriangle size={42} color="#ef4444" />
+                  <h4>Inspection failed</h4>
+                  <p>{predictionError}</p>
                 </div>
+              ) : prediction ? (
+                <div className="prediction-results">
 
-              </div>
+                  <div className="prediction-status">
+                    <CheckCircle2 size={17} />
+                    SIMULATED PREDICTION
+                  </div>
+
+                  <SegmentationOverlay
+                    imageUrl={previewUrl}
+                    polygons={prediction.segmentation.polygons}
+                  />
+
+                  <div className="prediction-details">
+
+                    <div className="prediction-class">
+                      <span>DETECTED DEFECT</span>
+                      <h3>{prediction.prediction.label}</h3>
+                    </div>
+
+                    <div className="confidence-value">
+                      <span>CONFIDENCE</span>
+                      <h3>
+                        {(prediction.prediction.confidence * 100).toFixed(0)}%
+                      </h3>
+                    </div>
+
+                  </div>
+
+                  <div className={`severity severity-${prediction.prediction.severity}`}>
+                    Severity: {prediction.prediction.severity.toUpperCase()}
+                  </div>
+
+                  <div className="prediction-meta">
+                    <span>Processing time</span>
+                    <strong>{prediction.latency} ms</strong>
+                  </div>
+
+                </div>
+              ) : (
+                <div className="empty-results">
+
+                  <div className="results-illustration">
+                    <ScanLine size={42} />
+                  </div>
+
+                  <h4>No inspection available</h4>
+
+                  <p>
+                    Upload an industrial image and start an inspection.
+                    Results will appear here.
+                  </p>
+
+                  <div className="results-features">
+                    <div><CheckCircle2 size={16} /> Defect classification</div>
+                    <div><CheckCircle2 size={16} /> Confidence score</div>
+                    <div><CheckCircle2 size={16} /> Segmentation mask</div>
+                  </div>
+
+                </div>
+              )}
 
             </div>
 
