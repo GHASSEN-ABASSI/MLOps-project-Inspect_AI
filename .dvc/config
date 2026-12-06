@@ -1,0 +1,6 @@
+[core]
+    remote = hf-bucket
+['remote "hf-bucket"']
+    url = s3://inspectai-dvc-store/dvc-store
+    endpointurl = https://ghassen007.s3.hf.co
+    region = us-east-1
