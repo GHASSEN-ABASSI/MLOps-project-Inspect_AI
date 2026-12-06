@@ -8,3 +8,6 @@ mlruns/
 .env
 node_modules/
 .venv/
+
+!data/processed/.gitignore
+!data/processed/yolo_mvtec.dvc

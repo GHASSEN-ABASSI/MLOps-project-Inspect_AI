@@ -1,0 +1,6 @@
+outs:
+- md5: 3874ce3996ca68bfdb59fb95fcd10823.dir
+  size: 5268406350
+  nfiles: 10709
+  hash: md5
+  path: yolo_mvtec
