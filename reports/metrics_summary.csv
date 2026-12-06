@@ -1,0 +1,17 @@
+split,metric,value
+validation,val_box_precision,0.426
+validation,val_box_recall,0.316
+validation,val_box_map50,0.334
+validation,val_box_map50_95,0.179
+validation,val_mask_precision,0.612
+validation,val_mask_recall,0.276
+validation,val_mask_map50,0.334
+validation,val_mask_map50_95,0.161
+test,test_box_precision,0.4148
+test,test_box_recall,0.3597
+test,test_box_map50,0.3513
+test,test_box_map50_95,0.1699
+test,test_mask_precision,0.4264
+test,test_mask_recall,0.3316
+test,test_mask_map50,0.3278
+test,test_mask_map50_95,0.147
