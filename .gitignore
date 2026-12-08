@@ -1,13 +1,32 @@
+@'
+
+# Python temporary files
+__pycache__/
+*.py[cod]
+
+# Local MLflow tracking and backups
+mlflow_backup/
+mlflow_local/
+
+'@ | Add-Content .\.gitignore
+
+git add .gitignore dvc.yaml
+git status --short
+# Environnements et fichiers temporaires
+.venv/
+__pycache__/
+*.py[cod]
+
+# Donnees DVC : conserver les fichiers .dvc dans Git
 data/raw/*
 data/processed/*
-!data/**/.gitkeep
-*.onnx
-*.pt
-*.pth
-mlruns/
-.env
-node_modules/
-.venv/
+!data/processed/*.dvc
+!data/processed/.gitkeep
 
-!data/processed/.gitignore
-!data/processed/yolo_mvtec.dvc
+# Modeles suivis par DVC
+models/*.pt
+
+# MLflow local
+mlruns/
+mlflow_backup/
+mlflow_local/
