@@ -93,23 +93,24 @@ function App() {
 
         setPrediction(result);
 
+        
         const historyItem = {
           id: `INS-${Date.now()}`,
+
+          // Original image
           imageName: selectedImage.name,
+          imageFile: selectedImage,
 
-          // Defect information
+          // Prediction information
           prediction: result.prediction,
-
-          // Inspection decision
           inspection: result.inspection,
-
-          // All detected defects
           defects: result.defects,
 
           // Segmentation information
           segmentation: {
             detected: result.segmentation.detected,
             areaPercentage: result.segmentation.areaPercentage,
+            polygons: result.segmentation.polygons,
           },
 
           // Performance information
