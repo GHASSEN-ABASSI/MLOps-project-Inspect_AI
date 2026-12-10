@@ -1,6 +1,7 @@
 import SegmentationOverlay from "./components/SegmentationOverlay";
 import { mockPrediction } from "./mocks/mockPredictions";
 import { useEffect, useRef, useState } from "react";
+import WebcamCapture from "./components/WebcamCapture";
 import {
   Activity,
   AlertTriangle,
@@ -8,6 +9,7 @@ import {
   ClipboardList,
   FileImage,
   Gauge,
+  Camera,
   LayoutDashboard,
   LoaderCircle,
   ScanLine,
@@ -31,6 +33,7 @@ function App() {
   const [predictionError, setPredictionError] = useState(null);
   const [totalInspections, setTotalInspections] = useState(0);
   const [inspectionHistory, setInspectionHistory] = useState([]);
+  const [showWebcam, setShowWebcam] = useState(false);
 
   // Create and clean up the image preview URL
   useEffect(() => {
@@ -60,6 +63,8 @@ function App() {
     }
 
     setSelectedImage(file);
+    setPrediction(null);
+    setPredictionError(null);
   };
 
   const handleDrop = (event) => {
@@ -344,114 +349,138 @@ function App() {
                     <FileImage size={21} className="panel-icon" />
                   </div>
 
-                  <div
-                    className={`upload-zone ${
-                      isDragging ? "dragging" : ""
-                    } ${previewUrl ? "has-image" : ""}`}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
+                  
+                {showWebcam ? (
+                  <WebcamCapture
+                    onCapture={(file) => {
+                      handleFile(file);
+                      setShowWebcam(false);
                     }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={handleDrop}
-                    onClick={() => {
-                      if (!previewUrl) fileInputRef.current?.click();
-                    }}
-                  >
-
-                    {previewUrl ? (
-                      <div className="image-preview">
-                        <img src={previewUrl} alt="Inspection preview" />
-
-                        <div className="image-overlay">
-                          <span>IMAGE READY FOR INSPECTION</span>
+                    onClose={() => setShowWebcam(false)}
+                  />
+                ) : (
+                  <>
+                    {/* IMAGE UPLOAD ZONE */}
+                    <div
+                      className={`upload-zone ${isDragging ? "dragging" : ""}`}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        setIsDragging(true);
+                      }}
+                      onDragLeave={(event) => {
+                        event.preventDefault();
+                        setIsDragging(false);
+                      }}
+                      onDrop={handleDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {previewUrl ? (
+                        <div className="image-preview">
+                          <img src={previewUrl} alt="Inspection preview" />
+                          <div className="image-overlay">
+                            <span>IMAGE READY FOR INSPECTION</span>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="upload-icon">
-                          <Upload size={28} />
-                        </div>
+                      ) : (
+                        <>
+                          <div className="upload-icon">
+                            <Upload size={28} />
+                          </div>
 
-                        <h4>Drop your image here</h4>
+                          <h4>Drop your image here</h4>
 
-                        <p>
-                          or <span>browse files</span> from your computer
-                        </p>
+                          <p>
+                            or <span>browse files</span> from your computer
+                          </p>
 
-                        <div className="file-info">
-                          PNG · JPG · WEBP · MAX 10 MB
-                        </div>
-                      </>
-                    )}
+                          <div className="file-info">
+                            PNG · JPG · WEBP · MAX 10 MB
+                          </div>
+                        </>
+                      )}
+                    </div>
 
+                    {/* HIDDEN FILE INPUT */}
                     <input
                       ref={fileInputRef}
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
                       hidden
-                      onChange={(e) => handleFile(e.target.files[0])}
+                      onChange={(event) => {
+                        handleFile(event.target.files[0]);
+                        event.target.value = "";
+                      }}
                     />
 
-                  </div>
-
-                  {selectedImage && (
-                    <div className="selected-file">
-                      <div className="file-details">
-                        <FileImage size={19} />
-                        <div>
-                          <strong>{selectedImage.name}</strong>
-                          <span>
-                            {(selectedImage.size / (1024 * 1024)).toFixed(2)} MB
-                          </span>
+                    {/* SELECTED IMAGE */}
+                    {selectedImage && (
+                      <div className="selected-file">
+                        <div className="file-details">
+                          <FileImage size={19} />
+                          <div>
+                            <strong>{selectedImage.name}</strong>
+                            <span>
+                              {(selectedImage.size / (1024 * 1024)).toFixed(2)} MB
+                            </span>
+                          </div>
                         </div>
+
+                        <button
+                          className="remove-image"
+                          onClick={() => {
+                            setSelectedImage(null);
+                            setPrediction(null);
+                            setPredictionError(null);
+                            if (fileInputRef.current) {
+                              fileInputRef.current.value = "";
+                            }
+                          }}
+                          aria-label="Remove image"
+                        >
+                          <X size={18} />
+                        </button>
                       </div>
+                    )}
+
+                    {/* ACTION BUTTONS */}
+                    <div className="upload-actions">
+                      <button
+                        className="primary-button"
+                        disabled={!selectedImage || isLoading}
+                        onClick={handleInspection}
+                      >
+                        {isLoading ? (
+                          <>
+                            <LoaderCircle className="spinning" size={18} />
+                            Analyzing image...
+                          </>
+                        ) : (
+                          <>
+                            <ScanLine size={18} />
+                            Start Inspection
+                          </>
+                        )}
+                      </button>
 
                       <button
-                        className="remove-image"
-                        onClick={() => {
-                          setSelectedImage(null);
-                          if (fileInputRef.current) {
-                            fileInputRef.current.value = "";
-                          }
-                        }}
-                        aria-label="Remove image"
+                        className="secondary-button"
+                        onClick={() => fileInputRef.current?.click()}
                       >
-                        <X size={18} />
+                        <Upload size={17} />
+                        Browse
+                      </button>
+
+                      <button
+                        className="secondary-button"
+                        onClick={() => setShowWebcam(true)}
+                      >
+                        <Camera size={17} />
+                        Use Webcam
                       </button>
                     </div>
-                  )}
-                  
-                  <div className="upload-actions">
-                    <button
-                      className="primary-button"
-                      disabled={!selectedImage || isLoading}
-                      onClick={handleInspection}
-                    >
-                      {isLoading ? (
-                        <>
-                          <LoaderCircle className="spinning" size={18} />
-                          Analyzing image...
-                        </>
-                      ) : (
-                        <>
-                          <ScanLine size={18} />
-                          Start Inspection
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      className="secondary-button"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Upload size={17} />
-                      Browse
-                    </button>
-                  </div>
-
+                  </>
+                )}
                 </div>
-
                 {/* RESULTS PANEL */}
                 <div className="panel results-panel">
 

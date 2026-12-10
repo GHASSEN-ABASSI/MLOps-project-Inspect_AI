@@ -492,9 +492,18 @@ button {
 }
 
 .upload-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 13px;
+}
+
+.upload-actions .primary-button {
+  grid-column: 1 / -1;
+}
+
+.upload-actions button {
+  min-width: 0;
 }
 
 .primary-button,
@@ -921,5 +930,84 @@ button {
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+
+/* WEBCAM */
+
+.webcam-container {
+  width: 100%;
+  padding: 15px;
+  background: #0b1625;
+  border: 1px solid #294158;
+  border-radius: 9px;
+}
+
+.webcam-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.webcam-header div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #22d3ee;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.webcam-header button {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+}
+
+.webcam-video {
+  width: 100%;
+  max-height: 320px;
+  min-height: 200px;
+  object-fit: contain;
+  background: #050a12;
+  border-radius: 8px;
+}
+
+.webcam-error {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 7px;
+  background: #3b2025;
+  color: #fca5a5;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.webcam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 15px;
+}
+
+.camera-stop-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 15px;
+  border: 1px solid #56333b;
+  background: #291c26;
+  color: #f87171;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.webcam-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
