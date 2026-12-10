@@ -34,6 +34,8 @@ function App() {
   const [totalInspections, setTotalInspections] = useState(0);
   const [inspectionHistory, setInspectionHistory] = useState([]);
   const [showWebcam, setShowWebcam] = useState(false);
+  const [selectedHistory, setSelectedHistory] = useState(null);
+  const [historyImageUrl, setHistoryImageUrl] = useState(null);
 
   // Create and clean up the image preview URL
   useEffect(() => {
@@ -80,6 +82,32 @@ function App() {
     { name: "Inspection", icon: ScanLine },
     { name: "History", icon: ClipboardList },
   ];
+
+
+const openHistoryDetails = (item) => {
+  // Release the previous image URL
+  if (historyImageUrl) {
+    URL.revokeObjectURL(historyImageUrl);
+  }
+
+  // Create a URL for the selected inspection image
+  const imageUrl = item.imageFile
+    ? URL.createObjectURL(item.imageFile)
+    : null;
+
+  setHistoryImageUrl(imageUrl);
+  setSelectedHistory(item);
+  };
+
+  const closeHistoryDetails = () => {
+    if (historyImageUrl) {
+      URL.revokeObjectURL(historyImageUrl);
+    }
+
+    setHistoryImageUrl(null);
+    setSelectedHistory(null);
+  };
+
 
   const handleInspection = async () => {
       if (!selectedImage || isLoading) return;
@@ -262,6 +290,7 @@ function App() {
                         <th>Defect area</th>
                         <th>Processing</th>
                         <th>Date</th>
+                        <th>Details</th>
                       </tr>
                     </thead>
 
@@ -295,12 +324,172 @@ function App() {
                           <td>{item.latency} ms</td>
 
                           <td>{new Date(item.timestamp).toLocaleString()}</td>
+
+                          <td>
+                            <button
+                              className="history-view-button"
+                              onClick={() => openHistoryDetails(item)}
+                            >
+                              View Details
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
 
+              </div>
+            )}
+
+            {/* INSPECTION DETAILS MODAL */}
+            {selectedHistory && (
+              <div className="history-modal-overlay">
+
+                <div className="history-modal">
+
+                  {/* Modal Header */}
+                  <div className="history-modal-header">
+                    <div>
+                      <p className="eyebrow">INSPECTION DETAILS</p>
+                      <h2>{selectedHistory.id}</h2>
+                    </div>
+
+                    <button
+                      className="history-modal-close"
+                      onClick={closeHistoryDetails}
+                      aria-label="Close inspection details"
+                    >
+                      <X size={21} />
+                    </button>
+                  </div>
+
+                  {/* Decision */}
+                  <div
+                    className={`inspection-decision ${
+                      selectedHistory.inspection.status
+                    }`}
+                  >
+                    {selectedHistory.inspection.status === "pass" ? (
+                      <CheckCircle2 size={24} />
+                    ) : (
+                      <AlertTriangle size={24} />
+                    )}
+
+                    <div>
+                      <span>INSPECTION DECISION</span>
+                      <h3>
+                        {selectedHistory.inspection.status.toUpperCase()}
+                      </h3>
+                      <p>{selectedHistory.inspection.message}</p>
+                    </div>
+                  </div>
+
+                  {/* Original Image and Segmentation */}
+                  <div className="history-modal-image-section">
+                    <h3>Segmentation Results</h3>
+
+                    {historyImageUrl ? (
+                      <SegmentationOverlay
+                        imageUrl={historyImageUrl}
+                        polygons={
+                          selectedHistory.segmentation.polygons || []
+                        }
+                      />
+                    ) : (
+                      <div className="history-image-unavailable">
+                        <FileImage size={32} />
+                        <p>Original image is unavailable.</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Defect Information */}
+                  <div className="history-modal-section">
+                    <h3>Defect Information</h3>
+
+                    <div className="history-detail-grid">
+
+                      <div className="history-detail-card">
+                        <span>DEFECT CLASS</span>
+                        <strong>
+                          {selectedHistory.prediction.label}
+                        </strong>
+                      </div>
+
+                      <div className="history-detail-card">
+                        <span>CONFIDENCE</span>
+                        <strong>
+                          {(selectedHistory.prediction.confidence * 100).toFixed(0)}%
+                        </strong>
+                      </div>
+
+                      <div className="history-detail-card">
+                        <span>SEVERITY</span>
+                        <strong>
+                          {selectedHistory.prediction.severity.toUpperCase()}
+                        </strong>
+                      </div>
+
+                      <div className="history-detail-card">
+                        <span>DEFECT COUNT</span>
+                        <strong>
+                          {selectedHistory.inspection.defectCount}
+                        </strong>
+                      </div>
+
+                      <div className="history-detail-card">
+                        <span>DEFECT AREA</span>
+                        <strong>
+                          {selectedHistory.segmentation.areaPercentage}%
+                        </strong>
+                      </div>
+
+                      <div className="history-detail-card">
+                        <span>PROCESSING TIME</span>
+                        <strong>{selectedHistory.latency} ms</strong>
+                      </div>
+
+                    </div>
+                  </div>
+
+                  {/* Image and Timestamp Information */}
+                  <div className="history-modal-section">
+                    <h3>Inspection Metadata</h3>
+
+                    <div className="history-metadata">
+                      <div>
+                        <span>IMAGE NAME</span>
+                        <strong>{selectedHistory.imageName}</strong>
+                      </div>
+
+                      <div>
+                        <span>INSPECTION DATE</span>
+                        <strong>
+                          {new Date(
+                            selectedHistory.timestamp
+                          ).toLocaleString()}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>INSPECTION ID</span>
+                        <strong>{selectedHistory.id}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Footer */}
+                  <div className="history-modal-footer">
+                    <button
+                      className="secondary-button"
+                      onClick={closeHistoryDetails}
+                    >
+                      Close Details
+                    </button>
+                  </div>
+
+                </div>
               </div>
             )}
 

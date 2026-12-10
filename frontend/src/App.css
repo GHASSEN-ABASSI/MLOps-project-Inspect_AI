@@ -1101,3 +1101,184 @@ button {
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.25);
 }
+
+
+/* =================================
+   HISTORY DETAILS MODAL
+================================= */
+
+.history-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(6px);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.history-modal {
+  width: 100%;
+  max-width: 850px;
+  max-height: 90vh;
+  overflow-y: auto;
+
+  background: #0f1929;
+  border: 1px solid #263449;
+  border-radius: 16px;
+  padding: 26px;
+}
+
+.history-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.history-modal-header h2 {
+  margin: 6px 0 0;
+  font-size: 20px;
+}
+
+.history-modal-close {
+  width: 38px;
+  height: 38px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #172438;
+  color: #e2e8f0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.history-modal-close:hover {
+  background: #263449;
+}
+
+/* Details button */
+
+.history-view-button {
+  padding: 7px 11px;
+  border: 1px solid #2563eb;
+  border-radius: 7px;
+  background: rgba(37, 99, 235, 0.12);
+  color: #60a5fa;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-view-button:hover {
+  background: rgba(37, 99, 235, 0.25);
+}
+
+/* Modal sections */
+
+.history-modal-section,
+.history-modal-image-section {
+  margin-top: 24px;
+}
+
+.history-modal-section h3,
+.history-modal-image-section h3 {
+  margin-bottom: 14px;
+  color: #e2e8f0;
+  font-size: 15px;
+}
+
+/* Details grid */
+
+.history-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.history-detail-card {
+  min-width: 0;
+  padding: 15px;
+  border-radius: 10px;
+  background: #172438;
+  border: 1px solid #263449;
+}
+
+.history-detail-card span,
+.history-metadata span {
+  display: block;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  margin-bottom: 8px;
+}
+
+.history-detail-card strong {
+  display: block;
+  color: #e2e8f0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+/* Metadata */
+
+.history-metadata {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: #172438;
+  border: 1px solid #263449;
+  border-radius: 10px;
+}
+
+.history-metadata strong {
+  color: #e2e8f0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Image fallback */
+
+.history-image-unavailable {
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  color: #94a3b8;
+  background: #172438;
+  border-radius: 10px;
+}
+
+.history-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #263449;
+}
+
+/* Responsive */
+
+@media (max-width: 650px) {
+  .history-modal {
+    padding: 17px;
+  }
+
+  .history-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-modal-overlay {
+    padding: 10px;
+  }
+}
