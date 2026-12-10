@@ -506,18 +506,37 @@ function App() {
                       <p>{predictionError}</p>
                     </div>
                   ) : prediction ? (
+
                     <div className="prediction-results">
 
+                      {/* Simulation indicator */}
                       <div className="prediction-status">
                         <CheckCircle2 size={17} />
                         SIMULATED PREDICTION
                       </div>
 
+                      {/* Inspection decision */}
+                      <div className={`inspection-decision ${prediction.inspection.status}`}>
+                        {prediction.inspection.status === "pass" ? (
+                          <CheckCircle2 size={22} />
+                        ) : (
+                          <AlertTriangle size={22} />
+                        )}
+
+                        <div>
+                          <span>INSPECTION DECISION</span>
+                          <h3>{prediction.inspection.status.toUpperCase()}</h3>
+                          <p>{prediction.inspection.message}</p>
+                        </div>
+                      </div>
+
+                      {/* Segmentation visualization */}
                       <SegmentationOverlay
                         imageUrl={previewUrl}
                         polygons={prediction.segmentation.polygons}
                       />
 
+                      {/* Defect information */}
                       <div className="prediction-details">
 
                         <div className="prediction-class">
@@ -534,13 +553,29 @@ function App() {
 
                       </div>
 
+                      {/* Severity */}
                       <div className={`severity severity-${prediction.prediction.severity}`}>
                         Severity: {prediction.prediction.severity.toUpperCase()}
                       </div>
 
-                      <div className="prediction-meta">
-                        <span>Processing time</span>
-                        <strong>{prediction.latency} ms</strong>
+                      {/* Inspection statistics */}
+                      <div className="inspection-stats">
+
+                        <div className="inspection-stat">
+                          <span>DEFECT COUNT</span>
+                          <h3>{prediction.inspection.defectCount}</h3>
+                        </div>
+
+                        <div className="inspection-stat">
+                          <span>DEFECT AREA</span>
+                          <h3>{prediction.segmentation.areaPercentage}%</h3>
+                        </div>
+
+                        <div className="inspection-stat">
+                          <span>PROCESSING TIME</span>
+                          <h3>{prediction.latency} ms</h3>
+                        </div>
+
                       </div>
 
                     </div>
