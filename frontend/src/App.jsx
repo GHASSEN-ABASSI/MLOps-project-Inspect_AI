@@ -92,11 +92,30 @@ function App() {
         const result = await mockPrediction(selectedImage);
 
         setPrediction(result);
+
         const historyItem = {
           id: `INS-${Date.now()}`,
           imageName: selectedImage.name,
+
+          // Defect information
           prediction: result.prediction,
+
+          // Inspection decision
+          inspection: result.inspection,
+
+          // All detected defects
+          defects: result.defects,
+
+          // Segmentation information
+          segmentation: {
+            detected: result.segmentation.detected,
+            areaPercentage: result.segmentation.areaPercentage,
+          },
+
+          // Performance information
           latency: result.latency,
+
+          // Inspection date
           timestamp: result.timestamp,
         };
 
@@ -236,8 +255,10 @@ function App() {
                         <th>Inspection ID</th>
                         <th>Image</th>
                         <th>Detected defect</th>
+                        <th>Decision</th>
                         <th>Confidence</th>
                         <th>Severity</th>
+                        <th>Defect area</th>
                         <th>Processing</th>
                         <th>Date</th>
                       </tr>
@@ -252,23 +273,27 @@ function App() {
 
                           <td>{item.prediction.label}</td>
 
+                          <td>
+                            <span className={`decision-badge ${item.inspection.status}`}>
+                              {item.inspection.status.toUpperCase()}
+                            </span>
+                          </td>
+
                           <td className="history-confidence">
                             {(item.prediction.confidence * 100).toFixed(0)}%
                           </td>
 
                           <td>
-                            <span
-                              className={`severity severity-${item.prediction.severity}`}
-                            >
+                            <span className={`severity severity-${item.prediction.severity}`}>
                               {item.prediction.severity.toUpperCase()}
                             </span>
                           </td>
 
+                          <td>{item.segmentation.areaPercentage}%</td>
+
                           <td>{item.latency} ms</td>
 
-                          <td>
-                            {new Date(item.timestamp).toLocaleString()}
-                          </td>
+                          <td>{new Date(item.timestamp).toLocaleString()}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -279,7 +304,7 @@ function App() {
             )}
 
           </section>
-        ) : (
+          ) : (
           <>
                         {/* WELCOME SECTION */}
               <section className="welcome-section">
