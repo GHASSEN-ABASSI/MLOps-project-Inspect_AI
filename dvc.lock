@@ -1,0 +1,14 @@
+schema: '2.0'
+stages:
+  validate_dataset:
+    cmd: python scripts/validate_yolo_dataset.py
+    deps:
+    - path: data/processed/yolo_mvtec
+      hash: md5
+      md5: 3874ce3996ca68bfdb59fb95fcd10823.dir
+      size: 5268406350
+      nfiles: 10709
+    - path: scripts/validate_yolo_dataset.py
+      hash: md5
+      md5: 88fc5abca99f998129f16960fdeefdb4
+      size: 3289
