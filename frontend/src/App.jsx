@@ -106,7 +106,7 @@ function App() {
       predictionForm.append("file", selectedImage);
 
       const predictionResponse = await fetch(
-        "/api/predict?confidence=0.25",
+        "/api/predict?confidence=0.05",
         {
           method: "POST",
           body: predictionForm,
@@ -128,7 +128,7 @@ function App() {
       visualForm.append("file", selectedImage);
 
       const visualResponse = await fetch(
-        "/api/predict/visual?confidence=0.25",
+        "/api/predict/visual?confidence=0.05",
         {
           method: "POST",
           body: visualForm,

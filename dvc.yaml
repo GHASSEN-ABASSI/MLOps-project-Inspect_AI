@@ -1,14 +1,6 @@
 ﻿stages:
-  inspect_dataset:
-    cmd: python scripts/inspect_dataset.py
-    deps:
-      - scripts/inspect_dataset.py
-      - data/raw/mvtec_anomaly_detection
-
   validate_dataset:
     cmd: python scripts/validate_yolo_dataset.py
     deps:
       - scripts/validate_yolo_dataset.py
-      - data/processed/yolo_mvtec/dataset.yaml
-      - data/processed/yolo_mvtec/images
-      - data/processed/yolo_mvtec/labels
+      - data/processed/yolo_mvtec
