@@ -1,0 +1,30 @@
+name: Backend tests
+
+on:
+  push:
+    branches: ["main", "Sahar"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  tests:
+    name: Pytest and lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install test dependencies
+        run: pip install fastapi httpx python-multipart pillow numpy pytest pytest-cov flake8
+
+      - name: Lint the tests
+        run: flake8 backend/tests --max-line-length 88
+
+      - name: Run tests with coverage
+        run: pytest --cov=backend.app.main --cov=backend.app.schemas --cov-fail-under=75
