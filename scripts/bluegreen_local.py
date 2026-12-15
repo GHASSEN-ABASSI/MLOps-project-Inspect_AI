@@ -121,7 +121,7 @@ def start_color(color: str) -> None:
     target = prepare(color)
     pid = spawn(
         [
-            sys.executable, "-m", "uvicorn", "backend.app.main:app",
+            sys.executable, "-m", "uvicorn", "backend.app.server:app",
             "--host", "127.0.0.1", "--port", str(PORTS[color]),
         ],
         target,

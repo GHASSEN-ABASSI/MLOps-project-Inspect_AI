@@ -21,10 +21,10 @@ jobs:
           cache: pip
 
       - name: Install test dependencies
-        run: pip install fastapi httpx python-multipart pillow numpy pytest pytest-cov flake8
+      - run: pip install fastapi httpx python-multipart pillow numpy pytest pytest-cov flake8 prometheus-client
 
       - name: Lint the tests
         run: flake8 backend/tests --max-line-length 88
 
       - name: Run tests with coverage
-        run: pytest --cov=backend.app.main --cov=backend.app.schemas --cov-fail-under=75
+        run: pytest --cov=backend.app.main --cov=backend.app.schemas --cov=backend.app.server --cov-fail-under=75
