@@ -1,0 +1,98 @@
+import io
+
+import numpy as np
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from backend.app import main
+
+
+class FakeInspector:
+    def predict(self, image_bytes, confidence=0.25):
+        return {
+            "image_width": 32,
+            "image_height": 32,
+            "number_of_detections": 1,
+            "detections": [{
+                "class_id": 0,
+                "class_name": "defect",
+                "confidence": 0.9,
+                "box": [1.0, 1.0, 10.0, 10.0],
+                "polygon": [[1.0, 1.0], [10.0, 1.0], [10.0, 10.0]],
+            }],
+        }
+
+    def predict_annotated(self, image_bytes, confidence=0.25):
+        return b"fake-png"
+
+
+class BrokenInspector:
+    def predict(self, image_bytes, confidence=0.25):
+        raise RuntimeError("boom")
+
+    predict_annotated = predict
+
+
+def png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.fromarray(np.zeros((32, 32, 3), dtype=np.uint8)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def make_client(monkeypatch, inspector=None):
+    monkeypatch.setattr(main, "inspector", inspector or FakeInspector())
+    return TestClient(main.app)
+
+
+def test_home(monkeypatch):
+    assert make_client(monkeypatch).get("/").status_code == 200
+
+
+def test_health(monkeypatch):
+    r = make_client(monkeypatch).get("/health")
+    assert r.status_code == 200 and r.json()["status"] == "healthy"
+
+
+def test_predict_ok(monkeypatch):
+    r = make_client(monkeypatch).post(
+        "/predict", files={"file": ("a.png", png_bytes(), "image/png")})
+    assert r.status_code == 200
+    assert r.json()["number_of_detections"] == 1
+
+
+def test_predict_rejects_non_image(monkeypatch):
+    r = make_client(monkeypatch).post(
+        "/predict", files={"file": ("a.txt", b"hello", "text/plain")})
+    assert r.status_code == 400
+
+
+def test_predict_rejects_bad_confidence(monkeypatch):
+    r = make_client(monkeypatch).post(
+        "/predict?confidence=2",
+        files={"file": ("a.png", png_bytes(), "image/png")})
+    assert r.status_code == 400
+
+
+def test_predict_rejects_empty_file(monkeypatch):
+    r = make_client(monkeypatch).post(
+        "/predict", files={"file": ("a.png", b"", "image/png")})
+    assert r.status_code == 400
+
+
+def test_predict_internal_error(monkeypatch):
+    r = make_client(monkeypatch, BrokenInspector()).post(
+        "/predict", files={"file": ("a.png", png_bytes(), "image/png")})
+    assert r.status_code == 500
+
+
+def test_predict_visual_png(monkeypatch):
+    r = make_client(monkeypatch).post(
+        "/predict/visual", files={"file": ("a.png", png_bytes(), "image/png")})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/png"
+
+
+def test_predict_visual_rejects_non_image(monkeypatch):
+    r = make_client(monkeypatch).post(
+        "/predict/visual", files={"file": ("a.txt", b"x", "text/plain")})
+    assert r.status_code == 400
