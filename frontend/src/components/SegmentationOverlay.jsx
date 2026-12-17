@@ -6,7 +6,16 @@ function SegmentationOverlay({
   imageHeight,
 }) {
   const validPolygons = (polygons || []).filter(
-    (polygon) => Array.isArray(polygon) && polygon.length >= 3
+    (polygon) =>
+      Array.isArray(polygon) &&
+      polygon.length >= 3 &&
+      polygon.every(
+        (point) =>
+          Array.isArray(point) &&
+          point.length >= 2 &&
+          Number.isFinite(point[0]) &&
+          Number.isFinite(point[1])
+      )
   );
 
   return (
@@ -16,7 +25,6 @@ function SegmentationOverlay({
         alt="Inspected industrial surface"
         className="segmentation-image"
       />
-
       <svg
         className="segmentation-svg"
         viewBox={`0 0 ${imageWidth} ${imageHeight}`}
@@ -25,9 +33,7 @@ function SegmentationOverlay({
         {validPolygons.map((polygon, index) => (
           <polygon
             key={index}
-            points={polygon
-              .map(([x, y]) => `${x},${y}`)
-              .join(" ")}
+            points={polygon.map(([x, y]) => `${x},${y}`).join(" ")}
             fill="rgba(239, 68, 68, 0.30)"
             stroke="#ef4444"
             strokeWidth="3"

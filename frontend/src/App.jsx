@@ -1,74 +1,56 @@
 
 import SegmentationOverlay from "./components/SegmentationOverlay";
+import WebcamCapture from "./components/WebcamCapture";
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardList,
-  FileImage,
-  Gauge,
-  LayoutDashboard,
-  LoaderCircle,
-  ScanLine,
-  Settings,
-  ShieldCheck,
-  Upload,
-  X,
-  Zap,
+  Activity, AlertTriangle, CheckCircle2, Camera, ClipboardList,
+  FileImage, Gauge, LayoutDashboard, LoaderCircle, ScanLine,
+  Upload, X, Zap,
 } from "lucide-react";
-
 import "./App.css";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [annotatedUrl, setAnnotatedUrl] = useState(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef(null);
-
   const [prediction, setPrediction] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [predictionError, setPredictionError] = useState(null);
-  const [totalInspections, setTotalInspections] = useState(0);
+  const [inspectionHistory, setInspectionHistory] = useState([]);
+  const [showWebcam, setShowWebcam] = useState(false);
+  const [selectedHistory, setSelectedHistory] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef(null);
 
-  // Create and clean up the image preview URL
   useEffect(() => {
     if (!selectedImage) {
       setPreviewUrl(null);
       return;
     }
-
     const url = URL.createObjectURL(selectedImage);
     setPreviewUrl(url);
-
     return () => URL.revokeObjectURL(url);
   }, [selectedImage]);
 
-  // Clean up the annotated image URL
   useEffect(() => {
     return () => {
-      if (annotatedUrl) {
-        URL.revokeObjectURL(annotatedUrl);
-      }
+      if (annotatedUrl) URL.revokeObjectURL(annotatedUrl);
     };
   }, [annotatedUrl]);
 
-  // Validate and select an image
   const handleFile = (file) => {
     if (!file) return;
-
     if (!file.type.startsWith("image/")) {
-      alert("Please select a valid image.");
+      setPredictionError("Please select a valid image.");
       return;
     }
-
     if (file.size > 10 * 1024 * 1024) {
-      alert("Image size must be less than 10 MB.");
+      setPredictionError("Image size must be less than 10 MB.");
       return;
     }
-
     setSelectedImage(file);
     setPrediction(null);
     setPredictionError(null);
@@ -78,9 +60,64 @@ function App() {
   const handleDrop = (event) => {
     event.preventDefault();
     setIsDragging(false);
+    handleFile(event.dataTransfer.files[0]);
+  };
 
-    const file = event.dataTransfer.files[0];
+  const runInspection = async () => {
+    if (!selectedImage) return;
+    setIsLoading(true);
+    setPredictionError(null);
+    setPrediction(null);
+    setAnnotatedUrl(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedImage);
+
+      const response = await fetch(`${API_URL}/predict/visual`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || `API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      setPrediction(data);
+
+      if (data.annotated_image) {
+        setAnnotatedUrl(`data:image/jpeg;base64,${data.annotated_image}`);
+      } else if (data.image) {
+        setAnnotatedUrl(`data:image/jpeg;base64,${data.image}`);
+      }
+
+      setInspectionHistory((previous) => [
+        {
+          id: Date.now(),
+          filename: selectedImage.name,
+          date: new Date().toLocaleString(),
+          detections: data.number_of_detections ?? data.detections?.length ?? 0,
+          latency: data.latency ?? null,
+          classes: (data.detections || []).map((item) => item.class_name || item.class),
+          details: data,
+        },
+        ...previous,
+      ]);
+    } catch (error) {
+      setPredictionError(
+        `Inspection failed: ${error.message}. Check that the FastAPI backend is running.`
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleWebcamCapture = (file) => {
+    setShowWebcam(false);
     handleFile(file);
+    setActivePage("Inspection");
   };
 
   const navigation = [
@@ -89,527 +126,215 @@ function App() {
     { name: "History", icon: ClipboardList },
   ];
 
-  // Run a real inspection using the FastAPI backend
-  const handleInspection = async () => {
-    if (!selectedImage || isLoading) return;
-
-    setIsLoading(true);
-    setPredictionError(null);
-    setPrediction(null);
-    setAnnotatedUrl(null);
-
-    try {
-      const startTime = performance.now();
-
-      // 1. Request structured prediction data (JSON)
-      const predictionForm = new FormData();
-      predictionForm.append("file", selectedImage);
-
-      const predictionResponse = await fetch(
-        "/api/predict?confidence=0.05",
-        {
-          method: "POST",
-          body: predictionForm,
-        }
-      );
-
-      if (!predictionResponse.ok) {
-        const errorText = await predictionResponse.text();
-
-        throw new Error(
-          `Prediction API error (${predictionResponse.status}): ${errorText}`
-        );
-      }
-
-      const predictionData = await predictionResponse.json();
-
-      // 2. Request the annotated image
-      const visualForm = new FormData();
-      visualForm.append("file", selectedImage);
-
-      const visualResponse = await fetch(
-        "/api/predict/visual?confidence=0.05",
-        {
-          method: "POST",
-          body: visualForm,
-        }
-      );
-
-      if (!visualResponse.ok) {
-        const errorText = await visualResponse.text();
-
-        throw new Error(
-          `Visual API error (${visualResponse.status}): ${errorText}`
-        );
-      }
-
-      const imageBlob = await visualResponse.blob();
-      const imageObjectUrl = URL.createObjectURL(imageBlob);
-
-      const processingTime = Math.round(
-        performance.now() - startTime
-      );
-
-      setPrediction({
-        ...predictionData,
-        latency: processingTime,
-      });
-
-      setAnnotatedUrl(imageObjectUrl);
-
-      setTotalInspections((previous) => previous + 1);
-
-    } catch (error) {
-      setPredictionError(
-        error.message || "An unexpected error occurred."
-      );
-
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const detectionCount =
+    prediction?.number_of_detections ?? prediction?.detections?.length ?? 0;
 
   return (
-    <div className="app-layout">
-
-      {/* SIDEBAR */}
+    <div className="app-container">
       <aside className="sidebar">
-
         <div className="brand">
-          <div className="brand-icon">
-            <ScanLine size={25} />
-          </div>
-
-          <div>
-            <h2>Inspect<span>AI</span></h2>
-            <p>INDUSTRIAL INTELLIGENCE</p>
-          </div>
+          <div className="brand-icon"><ScanLine /></div>
+          <div><h2>InspectAI</h2><span>Industrial Inspection</span></div>
         </div>
 
-        <div className="sidebar-section">
-          <p className="section-label">WORKSPACE</p>
+        <nav className="navigation">
+          {navigation.map(({ name, icon: Icon }) => (
+            <button
+              key={name}
+              className={activePage === name ? "nav-item active" : "nav-item"}
+              onClick={() => setActivePage(name)}
+            >
+              <Icon size={19} /> {name}
+            </button>
+          ))}
+        </nav>
 
-          <nav>
-            {navigation.map(({ name, icon: Icon }) => (
-              <button
-                key={name}
-                className={`nav-item ${
-                  activePage === name ? "active" : ""
-                }`}
-                onClick={() => setActivePage(name)}
-              >
-                <Icon size={19} />
-                <span>{name}</span>
-
-                {activePage === name && (
-                  <div className="active-indicator" />
-                )}
-              </button>
-            ))}
-          </nav>
+        <div className="sidebar-status">
+          <span className="status-dot" /> AI system
+          <strong>Ready</strong>
         </div>
-
-        <div className="sidebar-bottom">
-          <button className="nav-item">
-            <Settings size={19} />
-            <span>Settings</span>
-          </button>
-
-          <div className="system-status">
-            <div className="status-indicator" />
-            <div>
-              <p>System status</p>
-              <span>Ready for inspection</span>
-            </div>
-          </div>
-        </div>
-
       </aside>
 
-      {/* MAIN CONTENT */}
       <main className="main-content">
-
-        {/* HEADER */}
         <header className="topbar">
           <div>
-            <p className="breadcrumb">
-              WORKSPACE / {activePage.toUpperCase()}
-            </p>
             <h1>{activePage}</h1>
+            <p>AI-powered visual quality inspection</p>
           </div>
-
-          <div className="topbar-right">
-            <div className="model-status">
-              <div className="status-indicator" />
-              <span>AI ENGINE READY</span>
-            </div>
-
-            <div className="user-avatar">S</div>
-          </div>
+          <div className="topbar-status"><Activity size={17} /> REAL YOLO PREDICTION</div>
         </header>
 
-        {/* DASHBOARD */}
-        <div className="dashboard-content">
-
-          <section className="welcome-section">
-            <div>
-              <p className="eyebrow">
-                INTELLIGENT QUALITY CONTROL
-              </p>
-
-              <h2>Visual Inspection Workspace</h2>
-
-              <p className="welcome-description">
-                Analyze industrial surfaces and identify defects
-                using AI-powered visual inspection.
-              </p>
+        {activePage === "Dashboard" && (
+          <section className="page-content">
+            <div className="welcome-section">
+              <h2>Inspection Dashboard</h2>
+              <p>Monitor and analyze industrial product quality.</p>
             </div>
 
-            <div className="inspection-badge">
-              <Zap size={16} />
-              <span>AI POWERED INSPECTION</span>
-            </div>
-          </section>
-
-          {/* STATISTICS */}
-          <section className="stats-grid">
-
-            <StatCard
-              icon={Activity}
-              label="Total Inspections"
-              value={totalInspections}
-              description="Completed inspections"
-            />
-
-            <StatCard
-              icon={AlertTriangle}
-              label="Defects Detected"
-              value={prediction?.number_of_detections ?? 0}
-              description="Detected anomalies"
-            />
-
-            <StatCard
-              icon={Gauge}
-              label="Model Confidence"
-              value={
-                prediction
-                  ? prediction.detections.length > 0
-                    ? `${(
-                        Math.max(
-                          ...prediction.detections.map(
-                            (detection) => detection.confidence
-                          )
-                        ) * 100
-                      ).toFixed(0)}%`
-                    : "N/A"
-                  : "--"
-              }
-              description="Prediction confidence"
-            />
-
-            <StatCard
-              icon={ShieldCheck}
-              label="System Status"
-              value="Ready"
-              description="Awaiting inspection"
-            />
-
-          </section>
-
-          {/* INSPECTION WORKSPACE */}
-          <section className="workspace-grid">
-
-            <div className="panel upload-panel">
-
-              <div className="panel-header">
-                <div>
-                  <h3>Image Inspection</h3>
-                  <p>
-                    Upload an image to start analyzing defects.
-                  </p>
-                </div>
-
-                <FileImage size={21} className="panel-icon" />
+            <div className="stats-grid">
+              <div className="stat-card">
+                <FileImage />
+                <span>Total inspections</span>
+                <strong>{inspectionHistory.length}</strong>
               </div>
+              <div className="stat-card">
+                <AlertTriangle />
+                <span>Total detections</span>
+                <strong>{inspectionHistory.reduce((sum, item) => sum + item.detections, 0)}</strong>
+              </div>
+              <div className="stat-card">
+                <Gauge />
+                <span>Last inference</span>
+                <strong>{prediction?.latency != null ? `${prediction.latency} ms` : "—"}</strong>
+              </div>
+            </div>
+
+            <div className="panel">
+              <h3><Zap size={19} /> Quick inspection</h3>
+              <p>Upload an image or capture one using your camera.</p>
+              <button className="primary-button" onClick={() => setActivePage("Inspection")}>
+                <ScanLine size={18} /> Start inspection
+              </button>
+            </div>
+
+            <div className="panel">
+              <h3>Recent inspections</h3>
+              {inspectionHistory.length === 0 ? (
+                <p>No inspections yet.</p>
+              ) : inspectionHistory.slice(0, 5).map((item) => (
+                <div className="history-row" key={item.id}>
+                  <span>{item.filename}</span>
+                  <strong>{item.detections} detections</strong>
+                  <small>{item.date}</small>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {activePage === "Inspection" && (
+          <section className="page-content">
+            <div className="panel">
+              <h2>New inspection</h2>
+              <p>Upload an industrial product image to analyze it with YOLO.</p>
 
               <div
-                className={`upload-zone ${
-                  isDragging ? "dragging" : ""
-                } ${previewUrl ? "has-image" : ""}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
+                className={`upload-area ${isDragging ? "dragging" : ""}`}
+                onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
-                onClick={() => {
-                  if (!previewUrl) {
-                    fileInputRef.current?.click();
-                  }
-                }}
+                onClick={() => fileInputRef.current?.click()}
               >
-
-                {previewUrl ? (
-                  <div className="image-preview">
-                    <img
-                      src={previewUrl}
-                      alt="Inspection preview"
-                    />
-
-                    <div className="image-overlay">
-                      <span>IMAGE READY FOR INSPECTION</span>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="upload-icon">
-                      <Upload size={28} />
-                    </div>
-
-                    <h4>Drop your image here</h4>
-
-                    <p>
-                      or <span>browse files</span> from your computer
-                    </p>
-
-                    <div className="file-info">
-                      PNG · JPG · WEBP · MAX 10 MB
-                    </div>
-                  </>
-                )}
-
+                <Upload size={35} />
+                <h3>Drop your image here</h3>
+                <p>or click to browse (maximum 10 MB)</p>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  accept="image/*"
                   hidden
-                  onChange={(e) => handleFile(e.target.files[0])}
+                  onChange={(event) => handleFile(event.target.files[0])}
                 />
-
               </div>
 
-              {selectedImage && (
-                <div className="selected-file">
-                  <div className="file-details">
-                    <FileImage size={19} />
+              <button className="secondary-button" onClick={() => setShowWebcam(true)}>
+                <Camera size={18} /> Capture with webcam
+              </button>
 
-                    <div>
-                      <strong>{selectedImage.name}</strong>
-                      <span>
-                        {(
-                          selectedImage.size / (1024 * 1024)
-                        ).toFixed(2)} MB
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    className="remove-image"
-                    onClick={() => {
-                      setSelectedImage(null);
-                      setPrediction(null);
-                      setPredictionError(null);
-                      setAnnotatedUrl(null);
-
-                      if (fileInputRef.current) {
-                        fileInputRef.current.value = "";
-                      }
-                    }}
-                    aria-label="Remove image"
-                  >
-                    <X size={18} />
+              {previewUrl && (
+                <div className="image-preview">
+                  <h3>Selected image: {selectedImage.name}</h3>
+                  <img src={previewUrl} alt="Selected inspection" />
+                  <button className="primary-button" onClick={runInspection} disabled={isLoading}>
+                    {isLoading ? <><LoaderCircle className="spin" /> Analyzing...</> : <><ScanLine /> Run YOLO inspection</>}
                   </button>
                 </div>
               )}
 
-              <div className="upload-actions">
-                <button
-                  className="primary-button"
-                  disabled={!selectedImage || isLoading}
-                  onClick={handleInspection}
-                >
-                  {isLoading ? (
-                    <>
-                      <LoaderCircle
-                        className="spinning"
-                        size={18}
-                      />
-                      Analyzing image...
-                    </>
-                  ) : (
-                    <>
-                      <ScanLine size={18} />
-                      Start Inspection
-                    </>
-                  )}
-                </button>
-
-                <button
-                  className="secondary-button"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload size={17} />
-                  Browse
-                </button>
-              </div>
-
-            </div>
-
-            {/* RESULTS PANEL */}
-            <div className="panel results-panel">
-
-              <div className="panel-header">
-                <div>
-                  <h3>Inspection Results</h3>
-                  <p>
-                    Defect detection and segmentation output.
-                  </p>
-                </div>
-
-                <Activity size={21} className="panel-icon" />
-              </div>
-
-              {isLoading ? (
-                <div className="empty-results">
-                  <LoaderCircle
-                    className="spinning"
-                    size={42}
-                  />
-
-                  <h4>Analyzing image...</h4>
-
-                  <p>
-                    Running YOLO11 defect detection and segmentation.
-                  </p>
-                </div>
-
-              ) : predictionError ? (
-                <div className="empty-results">
-                  <AlertTriangle size={42} color="#ef4444" />
-
-                  <h4>Inspection failed</h4>
-
-                  <p>{predictionError}</p>
-                </div>
-
-              ) : prediction ? (
-                <div className="prediction-results">
-
-                  <div className="prediction-status">
-                    <CheckCircle2 size={17} />
-                    REAL YOLO11 PREDICTION
-                  </div>
-
-                  <SegmentationOverlay
-                    imageUrl={annotatedUrl || previewUrl}
-                    polygons={[]}
-                    imageWidth={prediction.image_width}
-                    imageHeight={prediction.image_height}
-                  />
-
-                  <div className="prediction-details">
-
-                    <div className="prediction-class">
-                      <span>DETECTED DEFECT</span>
-
-                      <h3>
-                        {prediction.number_of_detections > 0
-                          ? [
-                              ...new Set(
-                                prediction.detections.map(
-                                  (detection) => detection.class_name
-                                )
-                              ),
-                            ].join(", ")
-                          : "No defect detected"}
-                      </h3>
-                    </div>
-
-                    <div className="confidence-value">
-                      <span>CONFIDENCE</span>
-
-                      <h3>
-                        {prediction.detections.length > 0
-                          ? `${(
-                              Math.max(
-                                ...prediction.detections.map(
-                                  (detection) => detection.confidence
-                                )
-                              ) * 100
-                            ).toFixed(0)}%`
-                          : "N/A"}
-                      </h3>
-                    </div>
-
-                  </div>
-
-                  <div className="prediction-meta">
-                    <span>Processing time</span>
-                    <strong>{prediction.latency} ms</strong>
-                  </div>
-
-                </div>
-
-              ) : (
-                <div className="empty-results">
-
-                  <div className="results-illustration">
-                    <ScanLine size={42} />
-                  </div>
-
-                  <h4>No inspection available</h4>
-
-                  <p>
-                    Upload an industrial image and start an inspection.
-                    Results will appear here.
-                  </p>
-
-                  <div className="results-features">
-                    <div>
-                      <CheckCircle2 size={16} />
-                      Defect classification
-                    </div>
-
-                    <div>
-                      <CheckCircle2 size={16} />
-                      Confidence score
-                    </div>
-
-                    <div>
-                      <CheckCircle2 size={16} />
-                      Segmentation mask
-                    </div>
-                  </div>
-
-                </div>
+              {predictionError && (
+                <div className="error-message"><AlertTriangle /> {predictionError}</div>
               )}
-
             </div>
 
+            {prediction && (
+              <div className="panel results-panel">
+                <h2><CheckCircle2 /> Inspection results</h2>
+                <div className="stats-grid">
+                  <div className="stat-card">
+                    <AlertTriangle />
+                    <span>Detections</span>
+                    <strong>{detectionCount}</strong>
+                  </div>
+                  <div className="stat-card">
+                    <Gauge />
+                    <span>Inference latency</span>
+                    <strong>{prediction.latency != null ? `${prediction.latency} ms` : "—"}</strong>
+                  </div>
+                </div>
+
+                {annotatedUrl && (
+                  <div className="result-image">
+                    <h3>Annotated image</h3>
+                    <img src={annotatedUrl} alt="YOLO annotated result" />
+                  </div>
+                )}
+
+                {prediction.detections?.length > 0 ? (
+                  <div className="detections-list">
+                    <h3>Detected objects</h3>
+                    {prediction.detections.map((item, index) => (
+                      <div className="history-row" key={index}>
+                        <strong>{item.class_name || item.class || "Defect"}</strong>
+                        <span>Confidence: {item.confidence != null ? `${(item.confidence * 100).toFixed(1)}%` : "—"}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p>No defects detected by the model.</p>}
+              </div>
+            )}
           </section>
+        )}
 
-          <footer className="dashboard-footer">
-            <span>INSPECTAI · VISUAL QUALITY CONTROL</span>
-            <span>LIVE YOLO11 MODEL · FASTAPI BACKEND</span>
-          </footer>
-
-        </div>
+        {activePage === "History" && (
+          <section className="page-content">
+            <div className="panel">
+              <h2><ClipboardList /> Inspection history</h2>
+              {inspectionHistory.length === 0 ? <p>No inspection history available.</p> :
+                inspectionHistory.map((item) => (
+                  <button
+                    className="history-row history-button"
+                    key={item.id}
+                    onClick={() => setSelectedHistory(item)}
+                  >
+                    <span>{item.filename}</span>
+                    <strong>{item.detections} detections</strong>
+                    <small>{item.date}</small>
+                  </button>
+                ))}
+            </div>
+            {selectedHistory && (
+              <div className="panel">
+                <button className="close-button" onClick={() => setSelectedHistory(null)}><X /></button>
+                <h3>Inspection details</h3>
+                <p>File: {selectedHistory.filename}</p>
+                <p>Date: {selectedHistory.date}</p>
+                <p>Detections: {selectedHistory.detections}</p>
+                <p>Latency: {selectedHistory.latency ?? "—"} ms</p>
+                <p>Classes: {selectedHistory.classes.join(", ") || "None"}</p>
+              </div>
+            )}
+          </section>
+        )}
       </main>
-    </div>
-  );
-}
 
-// Reusable statistics component
-function StatCard({ icon: Icon, label, value, description }) {
-  return (
-    <div className="stat-card">
-      <div className="stat-card-top">
-        <span>{label}</span>
-        <Icon size={19} />
-      </div>
-
-      <h3>{value}</h3>
-      <p>{description}</p>
+      {showWebcam && (
+        <div className="modal-backdrop">
+          <div className="webcam-modal">
+            <button className="close-button" onClick={() => setShowWebcam(false)}><X /></button>
+            <WebcamCapture onCapture={handleWebcamCapture} onClose={() => setShowWebcam(false)} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

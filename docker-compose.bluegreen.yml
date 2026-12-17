@@ -1,0 +1,36 @@
+services:
+  backend-blue:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    volumes:
+      - ./models/blue:/app/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 40s
+
+  backend-green:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    volumes:
+      - ./models/green:/app/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 40s
+
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/nginx:/etc/nginx/conf.d:ro
+    depends_on:
+      - backend-blue
+      - backend-green
