@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 from pydantic import BaseModel
 
 
@@ -15,3 +15,4 @@ class PredictionResponse(BaseModel):
     image_height: int
     number_of_detections: int
     detections: List[Detection]
+    latency: Optional[float] = None

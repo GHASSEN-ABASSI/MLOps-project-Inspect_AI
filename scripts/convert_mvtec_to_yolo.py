@@ -336,7 +336,7 @@ for category_dir in categories:
 # =====================================================
 
 yaml_content = {
-    "path": OUTPUT.resolve().as_posix(),
+    "path": OUTPUT.as_posix(),
     "train": "images/train",
     "val": "images/val",
     "test": "images/test",

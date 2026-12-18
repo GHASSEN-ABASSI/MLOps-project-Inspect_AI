@@ -1,9 +1,12 @@
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse, Response
+from PIL import UnidentifiedImageError
 
 from backend.app.inference import inspector
 from backend.app.schemas import PredictionResponse
+
+MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 app = FastAPI(
@@ -11,6 +14,36 @@ app = FastAPI(
     description="API de détection et segmentation des défauts industriels",
     version="1.0.0"
 )
+
+
+async def _validate_and_read_image(file: UploadFile, confidence: float) -> bytes:
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=400,
+            detail="Veuillez envoyer un fichier image."
+        )
+
+    if not 0 <= confidence <= 1:
+        raise HTTPException(
+            status_code=400,
+            detail="La confiance doit être comprise entre 0 et 1."
+        )
+
+    image_bytes = await file.read()
+
+    if not image_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail="Le fichier image est vide."
+        )
+
+    if len(image_bytes) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Le fichier image dépasse la taille maximale autorisée (10 Mo)."
+        )
+
+    return image_bytes
 
 
 @app.get("/")
@@ -31,33 +64,20 @@ async def predict(
     file: UploadFile = File(...),
     confidence: float = 0.25
 ):
-    if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(
-            status_code=400,
-            detail="Veuillez envoyer un fichier image."
-        )
-
-    if not 0 <= confidence <= 1:
-        raise HTTPException(
-            status_code=400,
-            detail="La confiance doit être comprise entre 0 et 1."
-        )
+    image_bytes = await _validate_and_read_image(file, confidence)
 
     try:
-        image_bytes = await file.read()
-
-        if not image_bytes:
-            raise HTTPException(
-                status_code=400,
-                detail="Le fichier image est vide."
-            )
-
         result = inspector.predict(image_bytes, confidence)
-
         return JSONResponse(content=result)
 
     except HTTPException:
         raise
+
+    except UnidentifiedImageError:
+        raise HTTPException(
+            status_code=400,
+            detail="Le fichier image est invalide ou corrompu."
+        )
 
     except Exception as error:
         raise HTTPException(
@@ -71,27 +91,9 @@ async def predict_visual(
     file: UploadFile = File(...),
     confidence: float = 0.25
 ):
-    if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(
-            status_code=400,
-            detail="Veuillez envoyer un fichier image."
-        )
-
-    if not 0 <= confidence <= 1:
-        raise HTTPException(
-            status_code=400,
-            detail="La confiance doit être comprise entre 0 et 1."
-        )
+    image_bytes = await _validate_and_read_image(file, confidence)
 
     try:
-        image_bytes = await file.read()
-
-        if not image_bytes:
-            raise HTTPException(
-                status_code=400,
-                detail="Le fichier image est vide."
-            )
-
         annotated_image = inspector.predict_annotated(
             image_bytes,
             confidence
@@ -107,6 +109,12 @@ async def predict_visual(
 
     except HTTPException:
         raise
+
+    except UnidentifiedImageError:
+        raise HTTPException(
+            status_code=400,
+            detail="Le fichier image est invalide ou corrompu."
+        )
 
     except Exception as error:
         raise HTTPException(

@@ -2,7 +2,7 @@ import io
 
 import numpy as np
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 from backend.app import main
 
@@ -13,6 +13,7 @@ class FakeInspector:
             "image_width": 32,
             "image_height": 32,
             "number_of_detections": 1,
+            "latency": 12.5,
             "detections": [{
                 "class_id": 0,
                 "class_name": "defect",
@@ -29,6 +30,13 @@ class FakeInspector:
 class BrokenInspector:
     def predict(self, image_bytes, confidence=0.25):
         raise RuntimeError("boom")
+
+    predict_annotated = predict
+
+
+class CorruptImageInspector:
+    def predict(self, image_bytes, confidence=0.25):
+        raise UnidentifiedImageError("bad image")
 
     predict_annotated = predict
 
@@ -96,3 +104,35 @@ def test_predict_visual_rejects_non_image(monkeypatch):
     r = make_client(monkeypatch).post(
         "/predict/visual", files={"file": ("a.txt", b"x", "text/plain")})
     assert r.status_code == 400
+
+
+def test_predict_rejects_corrupt_image(monkeypatch):
+    r = make_client(monkeypatch, CorruptImageInspector()).post(
+        "/predict", files={"file": ("bad.png", b"not-a-png", "image/png")})
+    assert r.status_code == 400
+
+
+def test_predict_rejects_oversized_file(monkeypatch):
+    monkeypatch.setattr(main, "MAX_FILE_SIZE_BYTES", 10)
+    r = make_client(monkeypatch).post(
+        "/predict", files={"file": ("big.png", b"x" * 11, "image/png")})
+    assert r.status_code == 413
+
+
+def test_predict_visual_rejects_bad_confidence(monkeypatch):
+    r = make_client(monkeypatch).post(
+        "/predict/visual?confidence=-0.1",
+        files={"file": ("a.png", png_bytes(), "image/png")})
+    assert r.status_code == 400
+
+
+def test_predict_visual_rejects_empty_file(monkeypatch):
+    r = make_client(monkeypatch).post(
+        "/predict/visual", files={"file": ("a.png", b"", "image/png")})
+    assert r.status_code == 400
+
+
+def test_predict_visual_internal_error(monkeypatch):
+    r = make_client(monkeypatch, BrokenInspector()).post(
+        "/predict/visual", files={"file": ("a.png", png_bytes(), "image/png")})
+    assert r.status_code == 500

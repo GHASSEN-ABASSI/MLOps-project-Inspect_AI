@@ -1,4 +1,3 @@
-
 import SegmentationOverlay from "./components/SegmentationOverlay";
 import WebcamCapture from "./components/WebcamCapture";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +8,7 @@ import {
 } from "lucide-react";
 import "./App.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_BASE = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
@@ -17,6 +16,9 @@ function App() {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [annotatedUrl, setAnnotatedUrl] = useState(null);
   const [prediction, setPrediction] = useState(null);
+  const [confidence, setConfidence] = useState(0.25);
+  const [visualMode, setVisualMode] = useState("annotated");
+  const [backendStatus, setBackendStatus] = useState("checking");
   const [isLoading, setIsLoading] = useState(false);
   const [predictionError, setPredictionError] = useState(null);
   const [inspectionHistory, setInspectionHistory] = useState([]);
@@ -26,14 +28,27 @@ function App() {
   const fileInputRef = useRef(null);
 
   useEffect(() => {
-    if (!selectedImage) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(selectedImage);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [selectedImage]);
+    let active = true;
+    fetch(`${API_BASE}/health`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("unhealthy"))))
+      .then((data) => {
+        if (active) {
+          setBackendStatus(data?.status === "healthy" ? "ready" : "offline");
+        }
+      })
+      .catch(() => {
+        if (active) setBackendStatus("offline");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   useEffect(() => {
     return () => {
@@ -51,7 +66,12 @@ function App() {
       setPredictionError("Image size must be less than 10 MB.");
       return;
     }
+
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (annotatedUrl) URL.revokeObjectURL(annotatedUrl);
+
     setSelectedImage(file);
+    setPreviewUrl(URL.createObjectURL(file));
     setPrediction(null);
     setPredictionError(null);
     setAnnotatedUrl(null);
@@ -63,51 +83,89 @@ function App() {
     handleFile(event.dataTransfer.files[0]);
   };
 
+  const parseErrorMessage = async (response) => {
+    const text = await response.text();
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.detail) return parsed.detail;
+    } catch {
+      // ignore non-JSON error body
+    }
+    return text || response.statusText;
+  };
+
   const runInspection = async () => {
-    if (!selectedImage) return;
+    if (!selectedImage) {
+      setPredictionError("Please select an image first.");
+      return;
+    }
+
     setIsLoading(true);
     setPredictionError(null);
     setPrediction(null);
-    setAnnotatedUrl(null);
+
+    if (annotatedUrl) {
+      URL.revokeObjectURL(annotatedUrl);
+      setAnnotatedUrl(null);
+    }
 
     try {
-      const formData = new FormData();
-      formData.append("file", selectedImage);
+      const jsonFormData = new FormData();
+      jsonFormData.append("file", selectedImage);
 
-      const response = await fetch(`${API_URL}/predict/visual`, {
-        method: "POST",
-        body: formData,
-      });
+      const visualFormData = new FormData();
+      visualFormData.append("file", selectedImage);
 
-      if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || `API error: ${response.status}`);
+      const query = `?confidence=${encodeURIComponent(confidence)}`;
+
+      const [predictRes, visualRes] = await Promise.all([
+        fetch(`${API_BASE}/predict${query}`, {
+          method: "POST",
+          body: jsonFormData,
+        }),
+        fetch(`${API_BASE}/predict/visual${query}`, {
+          method: "POST",
+          body: visualFormData,
+        }),
+      ]);
+
+      if (!predictRes.ok) {
+        const msg = await parseErrorMessage(predictRes);
+        throw new Error(`Backend error (${predictRes.status}): ${msg}`);
       }
 
-      const data = await response.json();
+      const data = await predictRes.json();
       setPrediction(data);
+      setBackendStatus("ready");
 
-      if (data.annotated_image) {
-        setAnnotatedUrl(`data:image/jpeg;base64,${data.annotated_image}`);
-      } else if (data.image) {
-        setAnnotatedUrl(`data:image/jpeg;base64,${data.image}`);
+      if (visualRes.ok) {
+        const blob = await visualRes.blob();
+        setAnnotatedUrl(URL.createObjectURL(blob));
       }
+
+      const detections = data.detections || [];
 
       setInspectionHistory((previous) => [
         {
           id: Date.now(),
           filename: selectedImage.name,
           date: new Date().toLocaleString(),
-          detections: data.number_of_detections ?? data.detections?.length ?? 0,
+          detections: data.number_of_detections ?? detections.length,
           latency: data.latency ?? null,
-          classes: (data.detections || []).map((item) => item.class_name || item.class),
+          classes: detections.map(
+            (item) => item.class_name || item.class || "Defect"
+          ),
           details: data,
         },
         ...previous,
       ]);
     } catch (error) {
+      console.error("Inspection error:", error);
+
       setPredictionError(
-        `Inspection failed: ${error.message}. Check that the FastAPI backend is running.`
+        error instanceof TypeError
+          ? "Cannot connect to the backend. Check that FastAPI is running and the proxy is configured."
+          : `Inspection failed: ${error.message}`
       );
     } finally {
       setIsLoading(false);
@@ -128,6 +186,10 @@ function App() {
 
   const detectionCount =
     prediction?.number_of_detections ?? prediction?.detections?.length ?? 0;
+
+  const polygons = (prediction?.detections || [])
+    .map((item) => item.polygon)
+    .filter((poly) => Array.isArray(poly) && poly.length >= 3);
 
   return (
     <div className="app-container">
@@ -150,8 +212,15 @@ function App() {
         </nav>
 
         <div className="sidebar-status">
-          <span className="status-dot" /> AI system
-          <strong>Ready</strong>
+          <span className={`status-dot ${backendStatus === "offline" ? "offline" : ""}`} />
+          AI system
+          <strong className={backendStatus === "offline" ? "offline" : ""}>
+            {backendStatus === "ready"
+              ? "Ready"
+              : backendStatus === "offline"
+                ? "Offline"
+                : "Checking..."}
+          </strong>
         </div>
       </aside>
 
@@ -233,13 +302,30 @@ function App() {
                   type="file"
                   accept="image/*"
                   hidden
-                  onChange={(event) => handleFile(event.target.files[0])}
+                  onChange={(event) => {
+                    handleFile(event.target.files[0]);
+                    event.target.value = "";
+                  }}
                 />
               </div>
 
-              <button className="secondary-button" onClick={() => setShowWebcam(true)}>
-                <Camera size={18} /> Capture with webcam
-              </button>
+              <div className="inspection-controls">
+                <button className="secondary-button" onClick={() => setShowWebcam(true)}>
+                  <Camera size={18} /> Capture with webcam
+                </button>
+
+                <label className="confidence-control">
+                  <span>Confidence threshold: <strong>{confidence.toFixed(2)}</strong></span>
+                  <input
+                    type="range"
+                    min="0.05"
+                    max="0.95"
+                    step="0.05"
+                    value={confidence}
+                    onChange={(event) => setConfidence(parseFloat(event.target.value))}
+                  />
+                </label>
+              </div>
 
               {previewUrl && (
                 <div className="image-preview">
@@ -270,12 +356,51 @@ function App() {
                     <span>Inference latency</span>
                     <strong>{prediction.latency != null ? `${prediction.latency} ms` : "—"}</strong>
                   </div>
+                  <div className="stat-card">
+                    <FileImage />
+                    <span>Resolution</span>
+                    <strong>
+                      {prediction.image_width && prediction.image_height
+                        ? `${prediction.image_width} × ${prediction.image_height}`
+                        : "—"}
+                    </strong>
+                  </div>
                 </div>
 
-                {annotatedUrl && (
+                {(annotatedUrl || previewUrl) && (
                   <div className="result-image">
-                    <h3>Annotated image</h3>
-                    <img src={annotatedUrl} alt="YOLO annotated result" />
+                    <div className="result-header">
+                      <h3>Visual output</h3>
+                      <div className="view-tabs">
+                        <button
+                          type="button"
+                          className={visualMode === "annotated" ? "tab-button active" : "tab-button"}
+                          onClick={() => setVisualMode("annotated")}
+                          disabled={!annotatedUrl}
+                        >
+                          YOLO Annotated
+                        </button>
+                        <button
+                          type="button"
+                          className={visualMode === "overlay" ? "tab-button active" : "tab-button"}
+                          onClick={() => setVisualMode("overlay")}
+                          disabled={!previewUrl}
+                        >
+                          Segmentation Mask
+                        </button>
+                      </div>
+                    </div>
+
+                    {visualMode === "annotated" && annotatedUrl ? (
+                      <img src={annotatedUrl} alt="YOLO annotated result" />
+                    ) : (
+                      <SegmentationOverlay
+                        imageUrl={previewUrl}
+                        polygons={polygons}
+                        imageWidth={prediction.image_width}
+                        imageHeight={prediction.image_height}
+                      />
+                    )}
                   </div>
                 )}
 
@@ -284,7 +409,15 @@ function App() {
                     <h3>Detected objects</h3>
                     {prediction.detections.map((item, index) => (
                       <div className="history-row" key={index}>
-                        <strong>{item.class_name || item.class || "Defect"}</strong>
+                        <div>
+                          <strong>{item.class_name || item.class || "Defect"}</strong>
+                          {Array.isArray(item.box) && item.box.length === 4 && (
+                            <small className="detection-meta">
+                              {" "}· Box [{item.box.map((v) => Math.round(v)).join(", ")}]
+                              {Array.isArray(item.polygon) ? ` · ${item.polygon.length} mask pts` : ""}
+                            </small>
+                          )}
+                        </div>
                         <span>Confidence: {item.confidence != null ? `${(item.confidence * 100).toFixed(1)}%` : "—"}</span>
                       </div>
                     ))}
@@ -319,8 +452,19 @@ function App() {
                 <p>File: {selectedHistory.filename}</p>
                 <p>Date: {selectedHistory.date}</p>
                 <p>Detections: {selectedHistory.detections}</p>
-                <p>Latency: {selectedHistory.latency ?? "—"} ms</p>
+                <p>Latency: {selectedHistory.latency != null ? `${selectedHistory.latency} ms` : "—"}</p>
                 <p>Classes: {selectedHistory.classes.join(", ") || "None"}</p>
+                {selectedHistory.details?.detections?.length > 0 && (
+                  <div className="detections-list">
+                    <h4>Detections breakdown</h4>
+                    {selectedHistory.details.detections.map((det, idx) => (
+                      <div className="history-row" key={idx}>
+                        <strong>{det.class_name || "Defect"}</strong>
+                        <span>{det.confidence != null ? `${(det.confidence * 100).toFixed(1)}%` : "—"}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -330,7 +474,6 @@ function App() {
       {showWebcam && (
         <div className="modal-backdrop">
           <div className="webcam-modal">
-            <button className="close-button" onClick={() => setShowWebcam(false)}><X /></button>
             <WebcamCapture onCapture={handleWebcamCapture} onClose={() => setShowWebcam(false)} />
           </div>
         </div>
