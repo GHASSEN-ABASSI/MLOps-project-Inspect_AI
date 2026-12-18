@@ -1,4 +1,5 @@
 
+import time
 from pathlib import Path
 from io import BytesIO
 
@@ -23,11 +24,13 @@ class InspectAIInference:
     def predict(self, image_bytes: bytes, confidence: float = 0.25):
         image = Image.open(BytesIO(image_bytes)).convert("RGB")
 
+        start = time.perf_counter()
         results = self.model.predict(
             source=image,
             conf=confidence,
             verbose=False
         )
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
 
         result = results[0]
         detections = []
@@ -58,7 +61,8 @@ class InspectAIInference:
             "image_width": image.width,
             "image_height": image.height,
             "number_of_detections": len(detections),
-            "detections": detections
+            "detections": detections,
+            "latency": latency_ms
         }
 
     def predict_annotated(

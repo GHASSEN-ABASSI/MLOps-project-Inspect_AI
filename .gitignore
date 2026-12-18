@@ -1,19 +1,7 @@
 .bluegreen/
 models/blue/
 models/green/
-@'
-# Python temporary files
-__pycache__/
-*.py[cod]
 
-# Local MLflow tracking and backups
-mlflow_backup/
-mlflow_local/
-
-'@ | Add-Content .\.gitignore
-
-git add .gitignore dvc.yaml
-git status --short
 # Environnements et fichiers temporaires
 .venv/
 __pycache__/

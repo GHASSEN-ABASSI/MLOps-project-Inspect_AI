@@ -1,4 +1,4 @@
-name: Backend tests
+﻿name: Backend tests
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
           cache: pip
 
       - name: Install test dependencies
-      - run: pip install fastapi httpx python-multipart pillow numpy pytest pytest-cov flake8 prometheus-client
+        run: pip install fastapi httpx python-multipart pillow numpy pytest pytest-cov flake8 prometheus-client
 
       - name: Lint the tests
         run: flake8 backend/tests --max-line-length 88

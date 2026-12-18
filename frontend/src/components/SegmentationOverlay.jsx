@@ -27,7 +27,7 @@ function SegmentationOverlay({
       />
       <svg
         className="segmentation-svg"
-        viewBox={`0 0 ${imageWidth} ${imageHeight}`}
+        viewBox={`0 0 ${imageWidth || 1} ${imageHeight || 1}`}
         preserveAspectRatio="none"
       >
         {validPolygons.map((polygon, index) => (

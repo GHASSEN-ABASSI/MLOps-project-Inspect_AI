@@ -7,6 +7,7 @@ function WebcamCapture({ onCapture, onClose }) {
   const streamRef = useRef(null);
 
   const [isStarting, setIsStarting] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
   const [cameraError, setCameraError] = useState("");
 
   const stopCamera = () => {
@@ -18,6 +19,8 @@ function WebcamCapture({ onCapture, onClose }) {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+
+    setIsStreaming(false);
   };
 
   const startCamera = async () => {
@@ -46,7 +49,9 @@ function WebcamCapture({ onCapture, onClose }) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
+      setIsStreaming(true);
     } catch (error) {
+      setIsStreaming(false);
       setCameraError(
         error.name === "NotAllowedError"
           ? "Camera permission was denied. Please allow camera access."
@@ -146,7 +151,7 @@ function WebcamCapture({ onCapture, onClose }) {
         <button
           className="primary-button"
           onClick={captureImage}
-          disabled={!streamRef.current}
+          disabled={!isStreaming}
         >
           <Camera size={17} />
           Capture image
@@ -155,6 +160,7 @@ function WebcamCapture({ onCapture, onClose }) {
         <button
           className="camera-stop-button"
           onClick={stopCamera}
+          disabled={!isStreaming}
         >
           <CameraOff size={17} />
           Stop
