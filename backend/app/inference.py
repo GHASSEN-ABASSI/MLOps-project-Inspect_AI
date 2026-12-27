@@ -9,6 +9,8 @@ from ultralytics import YOLO
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MODEL_PATH = PROJECT_ROOT / "models" / "best.pt"
+if not MODEL_PATH.exists():
+    MODEL_PATH = MODEL_PATH.with_suffix(".onnx")
 
 
 class InspectAIInference:

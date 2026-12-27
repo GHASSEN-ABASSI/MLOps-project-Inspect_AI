@@ -16,6 +16,11 @@ data/processed/*
 # Modeles suivis par DVC
 models/*.pt
 
+# Fichiers generes
+data/production/
+reports/drift/
+reports/demo/
+
 # MLflow local
 mlruns/
 mlflow_backup/

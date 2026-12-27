@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile.backend
     volumes:
       - ./models/blue:/app/models:ro
+      - ./data/production:/app/data/production
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -18,6 +19,7 @@ services:
       dockerfile: Dockerfile.backend
     volumes:
       - ./models/green:/app/models:ro
+      - ./data/production:/app/data/production
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
       interval: 10s

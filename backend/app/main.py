@@ -1,9 +1,12 @@
 
+import logging
+
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse, Response
 from PIL import UnidentifiedImageError
 
 from backend.app.inference import inspector
+from backend.app.monitoring import log_prediction
 from backend.app.schemas import PredictionResponse
 
 MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
@@ -68,6 +71,10 @@ async def predict(
 
     try:
         result = inspector.predict(image_bytes, confidence)
+        try:
+            log_prediction(image_bytes, result)
+        except Exception:  # le journal ne doit jamais bloquer une prédiction
+            logging.exception("Journalisation impossible")
         return JSONResponse(content=result)
 
     except HTTPException:

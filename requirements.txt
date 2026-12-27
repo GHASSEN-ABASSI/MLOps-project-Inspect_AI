@@ -4,3 +4,6 @@ python-multipart
 pillow
 ultralytics
 prometheus-client
+numpy
+scipy
+onnxruntime

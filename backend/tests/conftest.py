@@ -1,6 +1,10 @@
+import os
 import sys
+import tempfile
 import types
 from pathlib import Path
+
+os.environ["MONITORING_DIR"] = tempfile.mkdtemp()
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = ROOT / "models" / "best.pt"
