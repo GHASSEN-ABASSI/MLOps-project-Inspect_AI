@@ -1,0 +1,114 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\IfFileExists{french.ldf}{\usepackage[french]{babel}}{}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx,booktabs,amsmath,hyperref}
+\title{InspectAI\\ \large Détection de défauts industriels et surveillance de la dérive}
+\author{Abir Toukabri\\ TEK-UP, 2026--2027}
+\date{\today}
+\begin{document}
+\maketitle
+\begin{abstract}
+InspectAI segmente les défauts visibles sur des images de pièces industrielles.
+Le projet associe un modèle YOLO11n-Seg, une API FastAPI, une interface React et
+un suivi de la dérive des données. Sur le jeu de test, le rappel des masques
+(0,33) reste insuffisant pour un usage en production.
+\end{abstract}
+\tableofcontents
+
+\section{Contexte et objectifs}
+Le contrôle visuel manuel est répétitif et sensible à la fatigue. L'objectif est
+de localiser automatiquement les défauts, puis de détecter le moment où les
+images reçues en production s'éloignent de celles de référence. Le projet est
+mené dans un cadre pédagogique MLOps à partir d'un plan d'équipe
+(G. Abessi, S. Tounsi, A. Toukabri, S. Bensidhom).
+
+\section{Données}
+Le jeu MVTec AD a été converti au format de segmentation YOLO, avec une seule
+classe, \emph{defect}. Les données et le poids PyTorch sont suivis avec DVC, avec
+un stockage distant compatible S3.
+
+\section{Modèle et entraînement}
+Le modèle est un YOLO11n-Seg initialisé avec des poids préentraînés.
+\begin{table}[h]\centering
+\begin{tabular}{ll}\toprule
+Paramètre & Valeur\\\midrule
+Époques demandées & 50 (patience 10)\\
+Taille d'image & 640\\
+Taille de lot & 8\\
+Optimiseur & AdamW (choix automatique d'Ultralytics)\\
+Taux d'apprentissage rapporté & 0,002\\\bottomrule
+\end{tabular}\caption{Paramètres d'entraînement}\end{table}
+
+Le plan initial prévoyait une classification avec Grad-CAM. L'application finale
+utilise la segmentation : les masques indiquent directement la zone du défaut.
+
+\section{Résultats}
+\begin{table}[h]\centering
+\begin{tabular}{lcccc}\toprule
+ & \multicolumn{2}{c}{Validation} & \multicolumn{2}{c}{Test}\\
+Mesure & Boîtes & Masques & Boîtes & Masques\\\midrule
+Précision & 0,426 & 0,612 & 0,415 & 0,426\\
+Rappel & 0,316 & 0,276 & 0,360 & 0,332\\
+mAP50 & 0,334 & 0,334 & 0,351 & 0,328\\
+mAP50-95 & 0,179 & 0,161 & 0,170 & 0,147\\\bottomrule
+\end{tabular}\caption{Métriques enregistrées dans le dépôt}\end{table}
+
+Le rappel est la mesure critique : une grande partie des défauts n'est pas
+détectée. Pistes, non testées : modèle plus grand, image de plus haute
+résolution, augmentation des données, réglage du seuil de confiance sur la
+validation et analyse des erreurs par catégorie.
+
+\section{Export ONNX}
+Le modèle exporté en ONNX a été comparé au modèle PyTorch sur 25 images. Les
+deux produisent 15 détections, toutes appariées, avec un recouvrement proche de 1.
+L'export est donc fidèle sur cet échantillon. En revanche, 11 des 20 images
+défectueuses ne donnent aucune détection, ce qui confirme le faible rappel.
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\linewidth]{figures/onnx.jpg}
+\caption{Comparaison PyTorch et ONNX sur une image}\end{figure}
+
+\section{Architecture de l'application}
+L'interface React permet d'envoyer une image ou d'utiliser la webcam, affiche les
+masques et conserve l'historique de la session. L'API FastAPI expose les routes
+\texttt{/predict}, \texttt{/predict/visual}, \texttt{/health}, \texttt{/metrics}
+et \texttt{/monitoring/status}. Les images sont limitées à 10~Mo. Docker Compose
+lance le backend et le frontend servi par Nginx.
+
+\section{Qualité, CI/CD et déploiement}
+Les tests Pytest couvrent l'API et le calcul de dérive, avec un modèle simulé.
+GitHub Actions exécute les tests, la construction du frontend et celle des images
+Docker, sur les branches configurées dans les workflows. Des scripts de bascule
+Blue/Green existent ; leur fonctionnement n'est pas évalué dans ce rapport.
+
+\section{Surveillance de la dérive}
+Chaque prédiction enregistre la luminosité, le contraste, la netteté, le bruit,
+la saturation, la confiance et la classe prédite. La dérive est mesurée par
+\[ \mathrm{PSI}=\sum_i (a_i-e_i)\ln\frac{a_i}{e_i} \]
+où $e_i$ et $a_i$ sont les proportions de référence et courantes. Les tests de
+Kolmogorov--Smirnov et du $\chi^2$ complètent cette mesure à titre indicatif.
+Une variable dérive si $\mathrm{PSI}\geq 0{,}2$. Le réentraînement est recommandé
+si la part de variables dérivées atteint 30~\% ou si le PSI maximal atteint 0,2.
+Un rapport Evidently permet une lecture visuelle.
+
+Les essais utilisent des perturbations simulées (images assombries et floues).
+Ils vérifient le mécanisme, pas le comportement en usine.
+
+\section{Limites et perspectives}
+\begin{itemize}
+\item Rappel insuffisant pour la production.
+\item Catégorie et ligne de production non renseignées par l'API ; les colonnes
+constantes diluent la part de variables en dérive.
+\item Confiance et score d'anomalie sont actuellement identiques, ce qui compte
+deux fois la même information.
+\item Historique de l'interface non persistant.
+\item Réentraînement Prefect, promotion MLflow automatique, alertes Prometheus et
+tableaux Grafana restant à réaliser.
+\end{itemize}
+
+\section{Conclusion}
+La chaîne inspection, journal et détection de dérive est en place et couverte par
+des tests avec modèle simulé. La priorité est d'améliorer le rappel, puis
+d'automatiser le réentraînement et le déploiement.
+\end{document}
