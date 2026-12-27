@@ -1,0 +1,31 @@
+.monitoring-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+}
+.monitoring-panel { padding: 20px; margin-bottom: 16px; }
+.monitoring-panel > span { display: block; color: var(--muted); }
+.monitoring-panel strong { display: block; font-size: 1.6rem; margin-top: 8px; }
+.monitoring-panel button {
+  margin: 12px 8px 0 0;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-light);
+  color: var(--text);
+}
+.monitoring-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 2fr 90px;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+}
+.monitoring-row meter { width: 100%; }
+.monitoring-banner {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--orange);
+  border-radius: 8px;
+  color: var(--orange);
+}

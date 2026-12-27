@@ -1,6 +1,7 @@
 
 import SegmentationOverlay from "./components/SegmentationOverlay";
 import WebcamCapture from "./components/WebcamCapture";
+import MonitoringPage from "./components/MonitoringPage";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -78,6 +79,7 @@ function App() {
     { name: "Dashboard", icon: LayoutDashboard },
     { name: "Inspection", icon: ScanLine },
     { name: "History", icon: ClipboardList },
+    { name: "Monitoring", icon: Activity },
   ];
 
   // File selection
@@ -255,6 +257,7 @@ function App() {
     Dashboard: "Overview of inspection activity and performance.",
     Inspection: "Analyze industrial images using YOLO AI.",
     History: "Review your previous inspection results.",
+    Monitoring: "Track data drift and retraining status.",
   };
 
   const openInspection = () => {
@@ -1169,6 +1172,12 @@ function App() {
 
           </section>
 
+        )}
+
+        {/* MONITORING PAGE */}
+
+        {activePage === "Monitoring" && (
+          <MonitoringPage apiBase={API_BASE} />
         )}
 
         {/* HISTORY PAGE */}
