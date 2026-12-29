@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 426" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#333"><rect width="100%" height="100%" fill="#fff"/><text x="150" y="20" font-weight="600" font-size="14">Part des défauts trouvés, par catégorie (test, seuil 0,25)</text>
+<line x1="150.0" x2="150.0" y1="34" y2="396" stroke="#e3e3e3"/><text x="150.0" y="414" text-anchor="middle" font-size="11" fill="#666">0 %</text>
+<line x1="267.5" x2="267.5" y1="34" y2="396" stroke="#e3e3e3"/><text x="267.5" y="414" text-anchor="middle" font-size="11" fill="#666">25 %</text>
+<line x1="385.0" x2="385.0" y1="34" y2="396" stroke="#e3e3e3"/><text x="385.0" y="414" text-anchor="middle" font-size="11" fill="#666">50 %</text>
+<line x1="502.5" x2="502.5" y1="34" y2="396" stroke="#e3e3e3"/><text x="502.5" y="414" text-anchor="middle" font-size="11" fill="#666">75 %</text>
+<line x1="620.0" x2="620.0" y1="34" y2="396" stroke="#e3e3e3"/><text x="620.0" y="414" text-anchor="middle" font-size="11" fill="#666">100 %</text>
+<text x="140" y="52" text-anchor="end">Bois</text>
+<path d="M150 40h369.6q4 0 4 4v8q0 4 -4 4h-369.6z" fill="#2a78d6"/>
+<text x="531.6" y="52">31 sur 39</text>
+<text x="140" y="76" text-anchor="end">Fermeture éclair</text>
+<path d="M150 64h345.1q4 0 4 4v8q0 4 -4 4h-345.1z" fill="#2a78d6"/>
+<text x="507.1" y="76">26 sur 35</text>
+<text x="140" y="100" text-anchor="end">Cuir</text>
+<path d="M150 88h278.0q4 0 4 4v8q0 4 -4 4h-278.0z" fill="#2a78d6"/>
+<text x="440.0" y="100">12 sur 20</text>
+<text x="140" y="124" text-anchor="end">Tapis</text>
+<path d="M150 112h264.6q4 0 4 4v8q0 4 -4 4h-264.6z" fill="#2a78d6"/>
+<text x="426.6" y="124">12 sur 21</text>
+<text x="140" y="148" text-anchor="end">Carrelage</text>
+<path d="M150 136h243.4q4 0 4 4v8q0 4 -4 4h-243.4z" fill="#2a78d6"/>
+<text x="405.4" y="148">10 sur 19</text>
+<text x="140" y="172" text-anchor="end">Écrou</text>
+<path d="M150 160h172.2q4 0 4 4v8q0 4 -4 4h-172.2z" fill="#2a78d6"/>
+<text x="334.2" y="172">9 sur 24</text>
+<text x="140" y="196" text-anchor="end">Comprimé</text>
+<path d="M150 184h98.5q4 0 4 4v8q0 4 -4 4h-98.5z" fill="#2a78d6"/>
+<text x="260.5" y="196">12 sur 55</text>
+<text x="140" y="220" text-anchor="end">Bouteille</text>
+<path d="M150 208h81.5q4 0 4 4v8q0 4 -4 4h-81.5z" fill="#2a78d6"/>
+<text x="243.5" y="220">2 sur 11</text>
+<text x="140" y="244" text-anchor="end">Gélule</text>
+<path d="M150 232h40.8q4 0 4 4v8q0 4 -4 4h-40.8z" fill="#2a78d6"/>
+<text x="202.8" y="244">2 sur 21</text>
+<text x="140" y="268" text-anchor="end">Grille</text>
+<path d="M150 256h38.7q4 0 4 4v8q0 4 -4 4h-38.7z" fill="#2a78d6"/>
+<text x="200.7" y="268">4 sur 44</text>
+<text x="140" y="292" text-anchor="end">Noisette</text>
+<path d="M150 280h12.8q4 0 4 4v8q0 4 -4 4h-12.8z" fill="#2a78d6"/>
+<text x="174.8" y="292">1 sur 28</text>
+<text x="140" y="316" text-anchor="end">Câble</text>
+<text x="158.0" y="316">0 sur 28</text>
+<text x="140" y="340" text-anchor="end">Vis</text>
+<text x="158.0" y="340">0 sur 27</text>
+<text x="140" y="364" text-anchor="end">Transistor</text>
+<text x="158.0" y="364">0 sur 9</text>
+<text x="140" y="388" text-anchor="end">Brosse à dents</text>
+<text x="158.0" y="388">0 sur 11</text></svg>
