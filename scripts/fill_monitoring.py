@@ -17,7 +17,7 @@ from PIL import Image, ImageEnhance, ImageFilter
 
 from backend.app.monitoring import data_dir
 
-API = "http://localhost:8000"
+API = "http://127.0.0.1:8000"
 COUNT = 200
 
 
