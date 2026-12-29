@@ -2,8 +2,9 @@
 
 python -m scripts.fill_monitoring [DOSSIER] [--normal]
 
-Envoie 40 variantes d'images comme référence, puis 40 variantes assombries et
+Envoie 200 variantes d'images comme référence, puis 200 variantes assombries et
 floues (ou normales avec --normal). Les anciens journaux sont sauvegardés.
+En dessous de 200 images, le PSI signale souvent une dérive sans changement réel.
 """
 import argparse
 import io
@@ -17,7 +18,7 @@ from PIL import Image, ImageEnhance, ImageFilter
 from backend.app.monitoring import data_dir
 
 API = "http://localhost:8000"
-COUNT = 40
+COUNT = 200
 
 
 def send(images: list, dark: bool) -> None:

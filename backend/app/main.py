@@ -1,5 +1,7 @@
 
+import asyncio
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse, Response
@@ -10,6 +12,9 @@ from backend.app.monitoring import log_prediction
 from backend.app.schemas import PredictionResponse
 
 MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
+
+# Un seul fil pour le modèle : une prédiction à la fois, sans bloquer l'API
+MODEL_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="yolo")
 
 
 app = FastAPI(
@@ -49,6 +54,15 @@ async def _validate_and_read_image(file: UploadFile, confidence: float) -> bytes
     return image_bytes
 
 
+def _predict_and_log(image_bytes: bytes, confidence: float) -> dict:
+    result = inspector.predict(image_bytes, confidence)
+    try:
+        log_prediction(image_bytes, result)
+    except Exception:  # le journal ne doit jamais bloquer une prédiction
+        logging.exception("Journalisation impossible")
+    return result
+
+
 @app.get("/")
 def home():
     return {
@@ -70,11 +84,9 @@ async def predict(
     image_bytes = await _validate_and_read_image(file, confidence)
 
     try:
-        result = inspector.predict(image_bytes, confidence)
-        try:
-            log_prediction(image_bytes, result)
-        except Exception:  # le journal ne doit jamais bloquer une prédiction
-            logging.exception("Journalisation impossible")
+        result = await asyncio.get_running_loop().run_in_executor(
+            MODEL_EXECUTOR, _predict_and_log, image_bytes, confidence
+        )
         return JSONResponse(content=result)
 
     except HTTPException:
@@ -101,7 +113,9 @@ async def predict_visual(
     image_bytes = await _validate_and_read_image(file, confidence)
 
     try:
-        annotated_image = inspector.predict_annotated(
+        annotated_image = await asyncio.get_running_loop().run_in_executor(
+            MODEL_EXECUTOR,
+            inspector.predict_annotated,
             image_bytes,
             confidence
         )

@@ -40,3 +40,17 @@ def test_drift_is_detected_end_to_end(tmp_path, monkeypatch):
     assert status["should_retrain"]
     assert (tmp_path / "drift_status.json").exists()
     assert monitoring.data_dir() == tmp_path
+
+
+def rows(confidence, count=200):
+    row = {name: 1.0 for name in monitoring.NUMERICAL}
+    row.update({name: "x" for name in monitoring.CATEGORICAL})
+    row["model_confidence"] = confidence
+    return [dict(row) for _ in range(count)]
+
+
+def test_confidence_drift_is_seen_when_reference_is_all_zero():
+    changed = monitoring.compare(rows(0.0), rows(0.9))
+    assert changed["features"]["model_confidence"]["drifted"]
+    same = monitoring.compare(rows(0.0), rows(0.0))
+    assert not same["should_retrain"]

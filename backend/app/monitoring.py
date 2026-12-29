@@ -76,7 +76,10 @@ def compare(reference: list, current: list) -> dict:
     for name in NUMERICAL:
         ref = np.array([float(r[name]) for r in reference])
         cur = np.array([float(r[name]) for r in current])
-        inner = np.unique(np.quantile(ref, np.linspace(0.1, 0.9, 9)))
+        inner = np.quantile(ref, np.linspace(0.1, 0.9, 9))
+        # Valeur répétée (ex. confiance 0) : sa propre classe, sinon PSI toujours nul
+        repeated = inner[1:][np.diff(inner) == 0]
+        inner = np.unique(np.concatenate((inner, np.nextafter(repeated, np.inf))))
         edges = np.concatenate(([-np.inf], inner, [np.inf]))
         value = psi(np.histogram(ref, edges)[0], np.histogram(cur, edges)[0])
         p_value = float(ks_2samp(ref, cur).pvalue)

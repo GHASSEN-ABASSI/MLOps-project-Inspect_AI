@@ -53,8 +53,9 @@ PSI >= 0,2. Le réentraînement est recommandé si au moins 30 % des variables
 dérivent ou si le PSI maximal atteint 0,2. Les p-values KS et chi² sont
 indicatives.
 
-Essai rapide (PowerShell) : lancer l'API avec `$env:DRIFT_MIN_OBSERVATIONS="20"`,
-puis dans un autre terminal `python -m scripts.fill_monitoring`.
+Essai (quelques minutes) : lancer l'API, puis dans un autre terminal
+`python -m scripts.fill_monitoring`. Ne pas abaisser `DRIFT_MIN_OBSERVATIONS` :
+avec 40 images, le PSI signale une dérive même sans changement.
 
 ## Rapport Evidently et démonstration
 

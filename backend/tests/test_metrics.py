@@ -15,6 +15,15 @@ def test_metrics_exposed(monkeypatch):
     assert "inspectai_request_latency_seconds_bucket" in body
 
 
+def test_unknown_urls_share_one_label():
+    c = TestClient(app)
+    c.get("/scan/1")
+    c.get("/scan/2")
+    body = c.get("/metrics").text
+    assert 'endpoint="unmatched"' in body
+    assert "/scan/" not in body
+
+
 def test_cors_header(monkeypatch):
     c = TestClient(app)
     r = c.get("/health", headers={"Origin": "http://localhost:5173"})

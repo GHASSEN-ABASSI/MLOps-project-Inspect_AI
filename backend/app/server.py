@@ -44,7 +44,8 @@ app.add_middleware(
 async def track_metrics(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
-    path = request.url.path
+    # Une seule étiquette pour les URL inconnues, sinon une série par URL
+    path = request.url.path if "endpoint" in request.scope else "unmatched"
     if path != "/metrics":
         LATENCY.labels(path).observe(time.perf_counter() - start)
         REQUESTS.labels(path, str(response.status_code)).inc()

@@ -31,8 +31,14 @@ if (-not $ok) {
 
 # 4. Basculer Nginx vers la nouvelle couleur
 $conf = "deploy/nginx/active.conf"
-(Get-Content $conf -Raw) -replace "backend-(blue|green):8000", "backend-$New:8000" | Set-Content $conf -NoNewline
+(Get-Content $conf -Raw) -replace "backend-(blue|green):8000", "backend-${New}:8000" | Set-Content $conf -NoNewline
+docker compose -f $compose up -d proxy
+Start-Sleep -Seconds 2
 docker compose -f $compose exec -T proxy nginx -s reload
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Nginx KO : bascule non confirmee, voir les logs du proxy"
+    exit 1
+}
 Set-Content deploy/ACTIVE $New
 
 Write-Host "Actif : $New. Retour arrière : .\scripts\deploy_bluegreen.ps1 $cur"

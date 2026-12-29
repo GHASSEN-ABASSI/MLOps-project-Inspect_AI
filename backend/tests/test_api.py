@@ -1,6 +1,9 @@
 import io
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, UnidentifiedImageError
 
@@ -136,3 +139,31 @@ def test_predict_visual_internal_error(monkeypatch):
     r = make_client(monkeypatch, BrokenInspector()).post(
         "/predict/visual", files={"file": ("a.png", png_bytes(), "image/png")})
     assert r.status_code == 500
+
+
+@pytest.mark.parametrize("route", ["/predict", "/predict/visual"])
+def test_health_answers_during_a_prediction(monkeypatch, route):
+    started, release = threading.Event(), threading.Event()
+    released_in_time = []
+
+    class SlowInspector(FakeInspector):
+        def predict(self, image_bytes, confidence=0.25):
+            started.set()
+            released_in_time.append(release.wait(5))
+            return super().predict(image_bytes, confidence)
+
+        def predict_annotated(self, image_bytes, confidence=0.25):
+            self.predict(image_bytes, confidence)
+            return b"fake-png"
+
+    # "with" : toutes les requêtes partagent la même boucle, comme en production
+    with make_client(monkeypatch, SlowInspector()) as client, \
+            ThreadPoolExecutor(1) as pool:
+        prediction = pool.submit(
+            client.post, route,
+            files={"file": ("a.png", png_bytes(), "image/png")})
+        assert started.wait(5)
+        assert client.get("/health").status_code == 200
+        release.set()
+        assert prediction.result(10).status_code == 200
+    assert released_in_time == [True]
